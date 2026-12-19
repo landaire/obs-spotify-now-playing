@@ -1,0 +1,5 @@
+load("//build_defs:workspace.bzl", "workspace_library")
+
+workspace_library(
+    package = "obs-sys",
+)

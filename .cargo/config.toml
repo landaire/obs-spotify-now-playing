@@ -1,0 +1,7 @@
+# The plugin resolves libobs symbols from the OBS process that loads it.
+# Buck2 passes this flag to the plugin alone
+# (crates/obs-spotify-now-playing/BUCK) and links the runtime tests against
+# OBS.app; under Cargo every binary gets it, so the runtime tests only run
+# under Buck2.
+[target.aarch64-apple-darwin]
+rustflags = ["-C", "link-arg=-Wl,-undefined,dynamic_lookup"]

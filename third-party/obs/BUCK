@@ -1,0 +1,11 @@
+load("//build_defs:third_party.bzl", "source_archive")
+
+# The OBS Studio source release whose libobs headers obs-sys-generate reads.
+# The headers are GPL-2.0-or-later and are not part of this repository.
+source_archive(
+    name = "obs-studio",
+    sha256 = "9174ee0e3677c92d0d060bdce4c5d44dfee9fd3afddfb6333f098fd029b8de2b",
+    strip_prefix = "obs-studio-33.0.1",
+    urls = ["https://github.com/obsproject/obs-studio/archive/refs/tags/33.0.1.tar.gz"],
+    visibility = ["PUBLIC"],
+)

@@ -1,0 +1,6 @@
+# Rust for Cargo and rust-analyzer. Buck2 downloads the same release
+# (toolchains/rust_release.bzl, generated from this file).
+[toolchain]
+channel = "1.100.0"
+components = ["clippy", "rustfmt", "rust-src", "rust-analyzer"]
+profile = "minimal"

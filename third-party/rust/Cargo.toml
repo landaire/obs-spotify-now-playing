@@ -1,0 +1,22 @@
+# Third-party crates that the workspace crates use only as dev-dependencies.
+# Reindeer generates rules and aliases only for normal dependencies, so they
+# are listed here as such.
+#
+# This package is a workspace member only so that it shares Cargo.lock with
+# the other crates; it has no code.
+[package]
+name = "obs-spotify-now-playing-third-party"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+insta.workspace = true
+
+# The dependencies exist for reindeer, not for code in this package.
+[lints.cargo]
+unused_dependencies = "allow"

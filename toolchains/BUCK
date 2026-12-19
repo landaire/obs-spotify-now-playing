@@ -1,0 +1,100 @@
+load("@prelude//tests:test_toolchain.bzl", "noop_test_toolchain")
+load("@prelude//toolchains:cxx.bzl", "cxx_tools_info_toolchain")
+load("@prelude//toolchains:genrule.bzl", "system_genrule_toolchain")
+load("@prelude//toolchains:python.bzl", "remote_python_toolchain")
+load("@prelude//toolchains:remote_test_execution.bzl", "remote_test_execution_toolchain")
+load(":cxx.bzl", "host_cxx_tools")
+load(":rust.bzl", "release_tool", "rust_release", "rust_release_toolchain")
+
+# The build mode, set by the `debug` and `release` modifiers (root PACKAGE).
+constraint(
+    name = "mode",
+    default = "debug",
+    values = [
+        "debug",
+        "release",
+    ],
+    visibility = ["PUBLIC"],
+)
+
+export_file(
+    name = "assemble_rust_sysroot.py",
+    visibility = ["PUBLIC"],
+)
+
+rust_release(name = "rust-release")
+
+# rustc links through the xcrun shims (clang, and xcrun for the SDK path),
+# which fail while the Xcode license is not accepted unless DEVELOPER_DIR
+# names the Command Line Tools. The prelude does not pass DEVELOPER_DIR from
+# the environment to rustc, so `macos.developer_dir` in .buckconfig.local
+# sets it (DEVELOPING.md).
+_DEVELOPER_DIR = read_root_config("macos", "developer_dir", None)
+
+# Cargo's dev and release profiles. Build scripts and proc macros are
+# configured for the execution platform, which has no mode, so they always
+# build as debug.
+rust_release_toolchain(
+    name = "rust",
+    default_edition = "2024",
+    env = {"DEVELOPER_DIR": _DEVELOPER_DIR} if _DEVELOPER_DIR else {},
+    release = ":rust-release",
+    rustc_flags = select({
+        ":mode[release]": ["-Copt-level=3", "-Cdebuginfo=0"],
+        "DEFAULT": ["-Copt-level=0", "-Cdebuginfo=2"],
+    }),
+    visibility = ["PUBLIC"],
+)
+
+# `buck2 run toolchains//:rustfmt -- ...` formats with the pinned release.
+release_tool(
+    name = "rustfmt",
+    path = "bin/rustfmt",
+    release = ":rust-release",
+    visibility = ["PUBLIC"],
+)
+
+# On Linux the linker driver can be GCC or Clang. The `-fuse-ld=lld` that
+# the prelude adds resolves to the lld that rustc bundles.
+host_cxx_tools(
+    name = "linux-cxx-tools",
+    linker = "c++",
+)
+
+# macOS uses clang from PATH, which resolves through DEVELOPER_DIR or
+# xcode-select to the Xcode or Command Line Tools SDK.
+cxx_tools_info_toolchain(
+    name = "cxx",
+    cxx_tools_info = select({
+        "prelude//os:linux": ":linux-cxx-tools",
+        "prelude//os:windows": "prelude//toolchains/msvc:msvc_tools",
+        "DEFAULT": "prelude//toolchains/cxx/clang:path_clang_tools",
+    }),
+    visibility = ["PUBLIC"],
+)
+
+# Required by the genrule that remote_python_toolchain declares.
+system_genrule_toolchain(
+    name = "genrule",
+    visibility = ["PUBLIC"],
+)
+
+# A downloaded CPython runs the prelude's Python tools and the scripts in
+# this repository. On macOS the python3 on PATH is often the xcrun shim,
+# which fails until the Xcode license is accepted, and its version varies
+# by host; the sysroot assembler needs Python 3.12 or later. This also
+# declares :python_bootstrap.
+remote_python_toolchain(
+    name = "python",
+    visibility = ["PUBLIC"],
+)
+
+remote_test_execution_toolchain(
+    name = "remote_test_execution",
+    visibility = ["PUBLIC"],
+)
+
+noop_test_toolchain(
+    name = "test",
+    visibility = ["PUBLIC"],
+)

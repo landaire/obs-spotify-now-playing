@@ -1,0 +1,12 @@
+# The scripts run in place, so that they can locate the source tree.
+export_file(
+    name = "install_plugin.py",
+    mode = "reference",
+    visibility = ["PUBLIC"],
+)
+
+export_file(
+    name = "update_bindings.py",
+    mode = "reference",
+    visibility = ["PUBLIC"],
+)

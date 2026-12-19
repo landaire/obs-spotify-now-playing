@@ -1,0 +1,48 @@
+load("@toolchains//:rust.bzl", "select_host")
+load("@toolchains//:rust_release.bzl", "RUST_HOSTS")
+load("//build_defs:obs.bzl", "python_script")
+load("//build_defs:rust_test.bzl", "rust_test")
+load("//build_defs:workspace.bzl", "rust_target_triple", "workspace_binary")
+
+workspace_binary(
+    package = "obs-sys-generate",
+    deps = ["//third-party/rust:bindgen"],
+)
+
+# `buck2 run //crates/obs-sys-generate:update` regenerates the obs-sys
+# bindings of the host target from the pinned OBS Studio source.
+python_script(
+    name = "update",
+    args = [
+        "$(location //third-party/obs:obs-studio)",
+        rust_target_triple(),
+        "$(exe :obs-sys-generate)",
+    ],
+    script = "//build_defs:update_bindings.py",
+    visibility = ["PUBLIC"],
+)
+
+# The bindings of the host target, generated into buck-out.
+genrule(
+    name = "generated-bindings",
+    out = "bindings.rs",
+    cmd = select_host(
+        RUST_HOSTS,
+        lambda host: "$(exe :obs-sys-generate) --obs-source $(location //third-party/obs:obs-studio) --target {} --output $OUT".format(host["triple"]),
+    ),
+)
+
+rust_test(
+    name = "test-bindings-current",
+    srcs = ["check/bindings_current.rs"],
+    crate = "bindings_current",
+    crate_root = "check/bindings_current.rs",
+    # Tests run from the project root.
+    run_env = {
+        "CHECKED_IN_BINDINGS": select_host(
+            RUST_HOSTS,
+            lambda host: "crates/obs-sys/src/bindings/{}.rs".format(host["triple"].replace("-", "_")),
+        ),
+        "GENERATED_BINDINGS": "$(location :generated-bindings)",
+    },
+)

@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/obs-sys",
+    "crates/obs-sys-generate",
+    "third-party/rust",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/landaire/obs-spotify-now-playing"
+
+[workspace.dependencies]
+bindgen = { version = "0.73.2", default-features = false, features = ["runtime"] }
+insta = { version = "1.49.0", features = ["json"] }
+
+obs-sys = { path = "crates/obs-sys" }
+
+[profile.release]
+lto = "thin"

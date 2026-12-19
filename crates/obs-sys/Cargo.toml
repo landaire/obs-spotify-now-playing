@@ -1,0 +1,11 @@
+[package]
+name = "obs-sys"
+description = "Raw bindings to libobs, generated from the OBS Studio headers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# Generated from the GPL-2.0-or-later OBS Studio headers.
+license = "GPL-2.0-or-later"
+repository.workspace = true
+
+[dependencies]

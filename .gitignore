@@ -1,0 +1,10 @@
+/target
+/buck-out
+/.buckconfig.local
+# DotSlash and the Buck2 it fetches (bootstrap.sh).
+/.tools
+/.devenv
+/.devenv.flake.nix
+/.direnv
+/devenv.local.nix
+*.pending-snap
