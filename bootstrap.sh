@@ -66,7 +66,7 @@ missing() {
 check_host_tools() {
     case $(uname -s) in
     Linux)
-        have c++ || missing c++ "required to link host executables. Install GCC or Clang (for example g++ or gcc-c++)."
+        have g++ || missing g++ "required to link host executables. Install GCC (for example g++ or gcc-c++)."
         ;;
     Darwin)
         xcrun --find c++ >/dev/null 2>&1 ||

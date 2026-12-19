@@ -18,8 +18,8 @@ alias(
     visibility = ["PUBLIC"],
 )
 
-# `buck2 run //:install-plugin` copies obs-spotify-now-playing.plugin into
-# the OBS Studio plugins directory of the current user.
+# `buck2 run //:install-plugin` copies the plugin into the OBS Studio
+# plugins directory (build_defs/install_plugin.py).
 python_script(
     name = "install-plugin",
     args = ["$(location //crates/obs-spotify-now-playing:plugin)"],

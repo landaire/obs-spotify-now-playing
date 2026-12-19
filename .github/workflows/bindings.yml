@@ -1,0 +1,64 @@
+# Generates the obs-sys bindings on each supported platform and uploads
+# them. Download them with `gh run download` and commit them
+# (DEVELOPING.md).
+name: Bindings
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/bindings.yml
+      - crates/obs-sys-generate/**
+      - third-party/obs/**
+
+# A newer push to the same branch supersedes a running build.
+concurrency:
+  group: bindings-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: ${{ matrix.triple }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - triple: aarch64-apple-darwin
+            file: aarch64_apple_darwin.rs
+            runner: macos-26
+            buck2: bin/buck2
+          - triple: x86_64-apple-darwin
+            file: x86_64_apple_darwin.rs
+            runner: macos-26-intel
+            buck2: bin/buck2
+          - triple: x86_64-unknown-linux-gnu
+            file: x86_64_unknown_linux_gnu.rs
+            runner: ubuntu-24.04
+            buck2: bin/buck2
+          - triple: aarch64-unknown-linux-gnu
+            file: aarch64_unknown_linux_gnu.rs
+            runner: ubuntu-24.04-arm
+            buck2: bin/buck2
+          - triple: x86_64-pc-windows-msvc
+            file: x86_64_pc_windows_msvc.rs
+            runner: windows-2025
+            buck2: bin\buck2.cmd
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libclang-dev
+
+      - name: Generate
+        run: ${{ matrix.buck2 }} run //crates/obs-sys-generate:update
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bindings-${{ matrix.triple }}
+          path: crates/obs-sys/src/bindings/${{ matrix.file }}
+          if-no-files-found: error

@@ -51,7 +51,16 @@ function Install-DotSlash($Asset) {
             throw "curl could not download $($Asset.Name)."
         }
 
-        $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+        # Not Get-FileHash: under PowerShell 7, PSModulePath names PowerShell 7's
+        # Utility module, which Windows PowerShell fails to load.
+        $sha256 = [System.Security.Cryptography.SHA256]::Create()
+        $stream = [System.IO.File]::OpenRead($archive)
+        try {
+            $actual = ([System.BitConverter]::ToString($sha256.ComputeHash($stream)) -replace "-", "").ToLowerInvariant()
+        }
+        finally {
+            $stream.Dispose()
+        }
         if ($actual -ne $Asset.Sha256) {
             throw "$($Asset.Name) has SHA-256 $actual, not $($Asset.Sha256)."
         }

@@ -11614,41 +11614,6 @@ unsafe extern "C" {
     pub fn obs_canvas_video_active(canvas: *mut obs_canvas_t) -> bool;
 }
 unsafe extern "C" {
-    pub fn obs_module_load() -> bool;
-}
-unsafe extern "C" {
-    pub fn obs_module_unload();
-}
-unsafe extern "C" {
-    pub fn obs_module_post_load();
-}
-unsafe extern "C" {
-    pub fn obs_module_set_locale(locale: *const ::core::ffi::c_char);
-}
-unsafe extern "C" {
-    pub fn obs_module_free_locale();
-}
-unsafe extern "C" {
-    pub fn obs_module_text(
-        lookup_string: *const ::core::ffi::c_char,
-    ) -> *const ::core::ffi::c_char;
-}
-unsafe extern "C" {
-    pub fn obs_module_get_string(
-        lookup_string: *const ::core::ffi::c_char,
-        translated_string: *mut *const ::core::ffi::c_char,
-    ) -> bool;
-}
-unsafe extern "C" {
-    pub fn obs_current_module() -> *mut obs_module_t;
-}
-unsafe extern "C" {
-    pub fn obs_module_name() -> *const ::core::ffi::c_char;
-}
-unsafe extern "C" {
-    pub fn obs_module_description() -> *const ::core::ffi::c_char;
-}
-unsafe extern "C" {
     pub fn obs_get_module_id(module: *mut obs_module_t) -> *const ::core::ffi::c_char;
 }
 unsafe extern "C" {

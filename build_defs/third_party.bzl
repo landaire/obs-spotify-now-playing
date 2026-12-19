@@ -11,12 +11,30 @@ load("@prelude//rules.bzl", "clone_rule")
 load("@prelude//rust:cargo_buildscript.bzl", _buildscript_run = "buildscript_run")
 load("@prelude//rust:cargo_package.bzl", "apply_platform_attrs", _cargo = "cargo")
 
-# Reindeer platforms in reindeer.toml and the host OS of each.
-_PLATFORM_OS = {
-    "linux-x86_64": "prelude//os:linux",
-    "macos-arm64": "prelude//os:macos",
-    "windows-msvc": "prelude//os:windows",
+# Reindeer platforms in reindeer.toml, with the host OS and the
+# config_setting of the host of each.
+_PLATFORMS = {
+    "linux-arm64": struct(os = "prelude//os:linux", host = "//platforms:linux-arm64"),
+    "linux-x86_64": struct(os = "prelude//os:linux", host = "//platforms:linux-x86_64"),
+    "macos-arm64": struct(os = "prelude//os:macos", host = "//platforms:macos-arm64"),
+    "macos-x86_64": struct(os = "prelude//os:macos", host = "//platforms:macos-x86_64"),
+    "windows-msvc": struct(os = "prelude//os:windows", host = "prelude//os:windows"),
 }
+
+def _hosts(platforms: list[str]) -> list[str]:
+    """The config_settings matching the hosts of `platforms`.
+
+    An OS whose every reindeer platform is listed is matched as a whole, so
+    that a crate used on one OS gets a single setting.
+    """
+    hosts = []
+    for os in sorted({_PLATFORMS[platform].os: None for platform in platforms}):
+        of_os = [platform for platform in sorted(_PLATFORMS) if _PLATFORMS[platform].os == os]
+        if all([platform in platforms for platform in of_os]):
+            hosts.append(os)
+        else:
+            hosts.extend([_PLATFORMS[platform].host for platform in of_os if platform in platforms])
+    return hosts
 
 def _source_archive_impl(ctx: AnalysisContext) -> list[Provider]:
     # The prelude's http_archive also returns a test that only materializes
@@ -36,11 +54,11 @@ def _platform_gated(name: str, kwargs: dict) -> dict:
         fail("{}: a fixup sets compatible_with; the reindeer platforms limit crates".format(name))
     platforms = kwargs.get("platform", {})
     for platform in platforms:
-        if platform not in _PLATFORM_OS:
-            fail("reindeer platform `{}` has no host OS in build_defs/third_party.bzl".format(platform))
-    if len(platforms) == len(_PLATFORM_OS):
+        if platform not in _PLATFORMS:
+            fail("reindeer platform `{}` has no host in build_defs/third_party.bzl".format(platform))
+    if len(platforms) == len(_PLATFORMS):
         return kwargs
-    return kwargs | {"compatible_with": [_PLATFORM_OS[platform] for platform in sorted(platforms)]}
+    return kwargs | {"compatible_with": _hosts(list(platforms))}
 
 def _rust_library(name: str, **kwargs):
     # Proc macros are not limited: the prelude wraps each in an alias that
@@ -59,17 +77,17 @@ def _rust_binary(name: str, crate: str | None = None, **kwargs):
     _cargo.rust_binary(name = name, crate = crate, **kwargs)
 
 def buildscript_run(name: str, **kwargs):
-    """Runs a build script, on the host whose reindeer platform uses it.
+    """Runs a build script, on the hosts whose reindeer platforms use it.
 
     The prelude makes one build of the script per reindeer platform, each
     requiring all of `buildscript_compatible_with`. A script whose build
-    dependencies only one host uses, such as the openssl-sys script on
-    Linux, cannot build for the others, so it is limited to that host.
+    dependencies only one OS uses, such as the openssl-sys script on Linux,
+    cannot build for the others, so it is limited to that OS.
     """
-    platforms = kwargs.get("platform", {})
-    if len(platforms) == 1:
-        kwargs = _platform_gated(name, kwargs)
-        kwargs["buildscript_compatible_with"] = kwargs["compatible_with"]
+    kwargs = _platform_gated(name, kwargs)
+    hosts = kwargs.get("compatible_with", [])
+    if len(hosts) == 1:
+        kwargs["buildscript_compatible_with"] = hosts
     _buildscript_run(name = name, **kwargs)
 
 def _cxx_library(name: str, **kwargs):

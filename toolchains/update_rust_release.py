@@ -35,10 +35,12 @@ COMPONENTS = ["rustc", "rust-std", "clippy-preview", "rustfmt-preview"]
 # crates are generated for.
 HOSTS = {
     "linux": {
+        "arm64": "aarch64-unknown-linux-gnu",
         "x86_64": "x86_64-unknown-linux-gnu",
     },
     "macos": {
         "arm64": "aarch64-apple-darwin",
+        "x86_64": "x86_64-apple-darwin",
     },
     "windows": {
         "x86_64": "x86_64-pc-windows-msvc",

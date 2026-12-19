@@ -1,6 +1,7 @@
-"""Rules for the OBS plugin bundle and the libobs bindings."""
+"""Rules for the OBS plugin package and the libobs bindings."""
 
 load("@prelude//decls:toolchains_common.bzl", "toolchains_common")
+load("@prelude//os_lookup:defs.bzl", "Os", "OsLookup")
 load("@prelude//python_bootstrap:python_bootstrap.bzl", "PythonBootstrapToolchainInfo")
 
 def _info_plist(name: str, identifier: str, version: str) -> str:
@@ -30,33 +31,50 @@ def _info_plist(name: str, identifier: str, version: str) -> str:
 </plist>
 """.format(name = name, identifier = identifier, version = version)
 
-def _obs_plugin_bundle_impl(ctx: AnalysisContext) -> list[Provider]:
+def _obs_plugin_impl(ctx: AnalysisContext) -> list[Provider]:
     name = ctx.attrs.plugin_name
-    plist = ctx.actions.write(
-        "Info.plist",
-        _info_plist(name, ctx.attrs.bundle_identifier, ctx.attrs.version),
-    )
-    contents = {
-        "Contents/Info.plist": plist,
-        "Contents/MacOS/" + name: ctx.attrs.library[DefaultInfo].default_outputs[0],
-    }
+    library = ctx.attrs.library[DefaultInfo].default_outputs[0]
+    os = ctx.attrs._target_os_type[OsLookup].os
+    if os == Os("macos"):
+        plist = ctx.actions.write(
+            "Info.plist",
+            _info_plist(name, ctx.attrs.bundle_identifier, ctx.attrs.version),
+        )
+        contents = {
+            "Contents/Info.plist": plist,
+            "Contents/MacOS/" + name: library,
+        }
+        data_dir = "Contents/Resources/"
+        package_name = name + ".plugin"
+    else:
+        suffix = ".dll" if os == Os("windows") else ".so"
+        contents = {"bin/64bit/" + name + suffix: library}
+        data_dir = "data/"
+        package_name = name
     for path, source in ctx.attrs.resources.items():
-        contents["Contents/Resources/" + path] = source
-    bundle = ctx.actions.copied_dir(name + ".plugin", contents)
-    return [DefaultInfo(default_output = bundle)]
+        contents[data_dir + path] = source
+    package = ctx.actions.copied_dir(package_name, contents)
+    return [DefaultInfo(default_output = package)]
 
-# A macOS plugin bundle as OBS Studio loads it from its plugins directory:
-# the module in Contents/MacOS and its data files in Contents/Resources.
-obs_plugin_bundle = rule(
-    impl = _obs_plugin_bundle_impl,
+# A plugin as OBS Studio loads it from its plugins directory.
+# On macOS this is a bundle, `<name>.plugin`, with the module in
+# Contents/MacOS and data files in Contents/Resources. On Linux and Windows
+# it is a folder, `<name>`, with the module in bin/64bit and data files in
+# data. That is the layout of AddExtraModulePaths in OBS 30 and 31
+# (UI/window-basic-main.cpp), which OBS 33 still loads as a legacy plugin
+# (frontend/plugin-manager/PluginModuleLoader_Linux.cpp and _Windows.cpp).
+obs_plugin = rule(
+    impl = _obs_plugin_impl,
     attrs = {
+        # CFBundleIdentifier on macOS.
         "bundle_identifier": attrs.string(),
         # The shared library that OBS loads as the module.
         "library": attrs.dep(),
         "plugin_name": attrs.string(),
-        # Paths below Contents/Resources to files.
+        # Paths below the data directory to files.
         "resources": attrs.dict(attrs.string(), attrs.source(), default = {}),
         "version": attrs.string(),
+        "_target_os_type": attrs.default_only(attrs.dep(default = "prelude//os_lookup/targets:os_lookup")),
     },
 )
 

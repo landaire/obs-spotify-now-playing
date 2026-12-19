@@ -1,1 +1,6 @@
 buildscript.run = true
+
+# The build script enables this from DEP_OPENSSL_VERSION_NUMBER, which Buck2
+# does not set. Every OpenSSL that openssl-sys finds on a current Linux has
+# it (1.1.0 and later). The cfg has no effect on macOS and Windows.
+rustc_flags = ["--cfg=have_min_max_version"]

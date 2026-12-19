@@ -3,7 +3,7 @@ load("@prelude//toolchains:cxx.bzl", "cxx_tools_info_toolchain")
 load("@prelude//toolchains:genrule.bzl", "system_genrule_toolchain")
 load("@prelude//toolchains:python.bzl", "remote_python_toolchain")
 load("@prelude//toolchains:remote_test_execution.bzl", "remote_test_execution_toolchain")
-load(":cxx.bzl", "host_cxx_tools")
+load(":cxx.bzl", "host_gcc_tools")
 load(":rust.bzl", "release_tool", "rust_release", "rust_release_toolchain")
 
 # The build mode, set by the `debug` and `release` modifiers (root PACKAGE).
@@ -54,11 +54,10 @@ release_tool(
     visibility = ["PUBLIC"],
 )
 
-# On Linux the linker driver can be GCC or Clang. The `-fuse-ld=lld` that
-# the prelude adds resolves to the lld that rustc bundles.
-host_cxx_tools(
+# Linux uses GCC, which every distribution packages, and the system
+# linker.
+host_gcc_tools(
     name = "linux-cxx-tools",
-    linker = "c++",
 )
 
 # macOS uses clang from PATH, which resolves through DEVELOPER_DIR or

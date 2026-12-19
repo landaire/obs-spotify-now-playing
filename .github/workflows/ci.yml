@@ -1,0 +1,116 @@
+# Builds and tests on every supported platform and uploads the plugin
+# package of each. A pushed `v*` tag also publishes the packages as a
+# GitHub release.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch supersedes a running build.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-arm64
+            runner: macos-26
+            buck2: bin/buck2
+            package: obs-spotify-now-playing.plugin
+          - platform: macos-x86_64
+            runner: macos-26-intel
+            buck2: bin/buck2
+            package: obs-spotify-now-playing.plugin
+          - platform: linux-x86_64
+            runner: ubuntu-24.04
+            buck2: bin/buck2
+            package: obs-spotify-now-playing
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            buck2: bin/buck2
+            package: obs-spotify-now-playing
+          - platform: windows-x86_64
+            runner: windows-2025
+            buck2: bin\buck2.cmd
+            package: obs-spotify-now-playing
+    env:
+      ARCHIVE: obs-spotify-now-playing-${{ matrix.platform }}.zip
+    steps:
+      - uses: actions/checkout@v7
+
+      # libclang for obs-sys-generate, OpenSSL for native-tls.
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libclang-dev libssl-dev pkg-config
+
+      # The requires_obs tests link and load libobs from OBS.app.
+      - name: Install OBS Studio
+        if: runner.os == 'macOS'
+        run: brew install --cask obs
+
+      - name: Bootstrap
+        run: ${{ matrix.buck2 }} --version
+
+      - name: Build
+        run: ${{ matrix.buck2 }} build //...
+
+      - name: Test
+        if: runner.os != 'macOS'
+        run: ${{ matrix.buck2 }} test //... --exclude requires_obs
+
+      - name: Test with OBS
+        if: runner.os == 'macOS'
+        run: ${{ matrix.buck2 }} test //...
+
+      - name: Build the plugin
+        run: ${{ matrix.buck2 }} build -m release //:plugin --out dist/${{ matrix.package }}
+
+      - name: Package the plugin
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent dist/${{ matrix.package }} "$ARCHIVE"
+
+      - name: Package the plugin
+        if: runner.os == 'Linux'
+        working-directory: dist
+        run: zip -r "../$ARCHIVE" ${{ matrix.package }}
+
+      - name: Package the plugin
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist\${{ matrix.package }} -DestinationPath $env:ARCHIVE
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.ARCHIVE }}
+          archive: false
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: obs-spotify-now-playing-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

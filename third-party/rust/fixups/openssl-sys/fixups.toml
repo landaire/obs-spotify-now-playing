@@ -1,1 +1,10 @@
-buildscript.run = true
+# The script finds the system OpenSSL with pkg-config and links it.
+[buildscript.run]
+rustc_link_lib = true
+rustc_link_search = true
+
+# It preprocesses the OpenSSL headers with $CC. The prelude's CC wrapper
+# runs the compiler without searching PATH, so it cannot run the `gcc` of
+# toolchains//:linux-cxx-tools.
+[buildscript.run.env]
+CC = "cc"

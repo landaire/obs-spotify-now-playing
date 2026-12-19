@@ -1,1 +1,7 @@
 buildscript.run = true
+
+# The build script derives the OpenSSL version and features from the
+# DEP_OPENSSL_* variables that Cargo sets from the openssl-sys build script.
+# Buck2 does not set them, so the crate takes the same cfgs as openssl-sys
+# from that script's output.
+rustc_flags = ["@$(location :openssl-sys-0.9-build-script-main-run[rustc_flags])"]

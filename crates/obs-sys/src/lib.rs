@@ -9,11 +9,34 @@ mod bindings {
     include!("bindings/aarch64_apple_darwin.rs");
 }
 
-#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+mod bindings {
+    include!("bindings/x86_64_apple_darwin.rs");
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "aarch64"))]
+mod bindings {
+    include!("bindings/aarch64_unknown_linux_gnu.rs");
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
+mod bindings {
+    include!("bindings/x86_64_unknown_linux_gnu.rs");
+}
+
+#[cfg(all(target_os = "windows", target_env = "msvc", target_arch = "x86_64"))]
+mod bindings {
+    include!("bindings/x86_64_pc_windows_msvc.rs");
+}
+
+#[cfg(not(any(
+    all(target_os = "macos", any(target_arch = "aarch64", target_arch = "x86_64")),
+    all(target_os = "linux", target_env = "gnu", any(target_arch = "aarch64", target_arch = "x86_64")),
+    all(target_os = "windows", target_env = "msvc", target_arch = "x86_64"),
+)))]
 compile_error!(
     "obs-sys has no bindings for this target. Generate them with \
-     `obs-sys-generate --obs-source <obs-studio source> --target <rust triple> \
-     --output crates/obs-sys/src/bindings/<triple with - replaced by _>.rs` \
+     `buck2 run //crates/obs-sys-generate:update` on the target \
      and add a matching cfg in crates/obs-sys/src/lib.rs."
 );
 

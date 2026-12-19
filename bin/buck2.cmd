@@ -11,8 +11,9 @@ if not errorlevel 1 (
 ) else (
     if not exist "%ROOT%\.tools\bin\dotslash.exe" (
         rem Bootstrap messages go to stderr so they do not mix with Buck2 output.
-        powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\bootstrap.ps1" 1>&2 || exit /b 1
+        powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\bootstrap.ps1" 1>&2
     )
+    if not exist "%ROOT%\.tools\bin\dotslash.exe" exit /b 1
     set "DOTSLASH=%ROOT%\.tools\bin\dotslash.exe"
 )
 

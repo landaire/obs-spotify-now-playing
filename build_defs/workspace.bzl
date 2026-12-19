@@ -26,7 +26,8 @@ LIBOBS_LINK_FLAGS = select({
 })
 
 # Tests that need an OBS Studio installation carry this label, so that
-# `buck2 test //... --exclude requires_obs` skips them.
+# `buck2 test //... --exclude requires_obs` skips them. They link libobs
+# from OBS_APP_PATH, so they build only on macOS.
 REQUIRES_OBS = "requires_obs"
 
 def rust_target_triple() -> Select:
@@ -99,6 +100,7 @@ def _test(
         } | run_env,
         rustc_flags = rustc_flags,
         labels = labels,
+        target_compatible_with = ["prelude//os:macos"] if REQUIRES_OBS in labels else [],
         visibility = ["PUBLIC"],
         deps = deps,
     )

@@ -8,13 +8,35 @@ An [OBS Studio](https://obsproject.com) source that shows what you are playing o
 - Comes in three layouts: a card, a tall tile, and a thin strip.
 - Scales like any other source, and stays sharp when you make it bigger.
 
-![The Card, Tile and Strip layouts, colored by their album art](docs/images/layouts.png)
+![The Card, Strip and Tile layouts captured from OBS](docs/images/obs.png)
 
-Only macOS on Apple silicon is supported for now.
+![The layouts with other album art](docs/images/layouts.png)
+
+It runs on macOS (Apple silicon and Intel), Linux (x86_64 and ARM) and Windows (x86_64).
 
 ## Install
 
-Build and install the plugin (see [DEVELOPING.md](DEVELOPING.md) for setup):
+Download the zip for your computer from the [Releases page](https://github.com/landaire/obs-spotify-now-playing/releases). Unzip it into the OBS plugins folder, and create the folder if it does not exist.
+
+| Computer | Zip | Plugins folder |
+| --- | --- | --- |
+| Mac with Apple silicon | `obs-spotify-now-playing-macos-arm64.zip` | `~/Library/Application Support/obs-studio/plugins` |
+| Mac with Intel | `obs-spotify-now-playing-macos-x86_64.zip` | `~/Library/Application Support/obs-studio/plugins` |
+| Linux on x86_64 | `obs-spotify-now-playing-linux-x86_64.zip` | `~/.config/obs-studio/plugins` |
+| Linux on ARM | `obs-spotify-now-playing-linux-arm64.zip` | `~/.config/obs-studio/plugins` |
+| Windows | `obs-spotify-now-playing-windows-x86_64.zip` | `C:\ProgramData\obs-studio\plugins` |
+
+The plugin is not notarized by Apple, so macOS blocks it after you download it. Clear the download flag after unzipping:
+
+```sh
+xattr -dr com.apple.quarantine ~/Library/Application\ Support/obs-studio/plugins/obs-spotify-now-playing.plugin
+```
+
+Restart OBS.
+
+### Build from source
+
+Build the plugin and install it into the same folder (see [DEVELOPING.md](DEVELOPING.md) for setup):
 
 ```sh
 bin/buck2 run -m release //:install-plugin

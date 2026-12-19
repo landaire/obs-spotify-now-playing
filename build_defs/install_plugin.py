@@ -1,31 +1,42 @@
-"""Copies a plugin bundle into the current user's OBS Studio plugins directory.
+"""Copies a plugin package into the OBS Studio plugins directory.
 
-Usage: install_plugin.py BUNDLE
+Usage: install_plugin.py PACKAGE
 
-An existing copy of the bundle is replaced.
+PACKAGE is the output of //:plugin: `<name>.plugin` on macOS, the `<name>`
+folder elsewhere. An existing copy is replaced.
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
 
-PLUGINS_DIR = Path.home() / "Library" / "Application Support" / "obs-studio" / "plugins"
+
+def plugins_dir():
+    """The per-user plugin directory of OBS Studio, or on Windows the one
+    for all users, which is the only one OBS reads there."""
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "obs-studio" / "plugins"
+    if sys.platform == "win32":
+        return Path(os.environ["ProgramData"]) / "obs-studio" / "plugins"
+    if sys.platform.startswith("linux"):
+        config = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+        return Path(config) / "obs-studio" / "plugins"
+    raise SystemExit(f"error: installing plugins is not supported on {sys.platform}")
 
 
 def main():
     if len(sys.argv) != 2:
         raise SystemExit(__doc__.strip())
-    if sys.platform != "darwin":
-        raise SystemExit(f"error: installing plugins is not supported on {sys.platform}")
-    bundle = Path(sys.argv[1]).resolve()
-    destination = PLUGINS_DIR / bundle.name
+    package = Path(sys.argv[1]).resolve()
+    destination = plugins_dir() / package.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.is_symlink() or destination.is_file():
         destination.unlink()
     elif destination.exists():
         shutil.rmtree(destination)
     # Buck2 outputs are read-only; the installed copy must be replaceable.
-    shutil.copytree(bundle, destination, symlinks=True, copy_function=shutil.copy)
+    shutil.copytree(package, destination, symlinks=True, copy_function=shutil.copy)
     for path in [destination, *destination.rglob("*")]:
         if not path.is_symlink():
             path.chmod(path.stat().st_mode | 0o200)

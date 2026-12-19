@@ -1,9 +1,10 @@
-load("//build_defs:obs.bzl", "obs_plugin_bundle")
+load("//build_defs:obs.bzl", "obs_plugin")
 load("//build_defs:workspace.bzl", "LIBOBS_LINK_FLAGS", "LTO_FLAGS", "OBS_APP_PATH", "REQUIRES_OBS", "WORKSPACE_VERSION", "workspace_library")
 
-# The module resolves libobs symbols from the OBS process that loads it.
-# Tests are executables, so they link libobs itself. LTO_FLAGS apply to the
-# cdylib, the shipped artifact.
+# The module resolves libobs symbols from the OBS process that loads it:
+# on macOS through dynamic lookup, on Linux at load time, and on Windows
+# from obs.dll, which obs-sys names. Tests are executables, so they link
+# libobs itself. LTO_FLAGS apply to the cdylib, the shipped artifact.
 workspace_library(
     package = "obs-spotify-now-playing",
     rustc_flags = LTO_FLAGS + select({
@@ -24,7 +25,7 @@ workspace_library(
     ],
 )
 
-obs_plugin_bundle(
+obs_plugin(
     name = "plugin",
     bundle_identifier = "io.github.landaire.obs-spotify-now-playing",
     library = ":obs-spotify-now-playing[cdylib]",

@@ -8,6 +8,27 @@ RUST_RELEASE = "1.100.0"
 # os -> cpu -> host triple and component archives.
 RUST_HOSTS = {
     "linux": {
+        "arm64": {
+            "triple": "aarch64-unknown-linux-gnu",
+            "archives": {
+                "rustc": {
+                    "sha256": "fcbfa5b8a0cb28f0c4edfb6dda6910ee910993db31f05258613f5cd5b851263a",
+                    "url": "https://static.rust-lang.org/dist/2026-11-12/rustc-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
+                },
+                "rust-std": {
+                    "sha256": "c73f62fbe5d837f9807ed9e0076575dd8d3475c79af2b30e3570d328e6713f8f",
+                    "url": "https://static.rust-lang.org/dist/2026-11-12/rust-std-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
+                },
+                "clippy-preview": {
+                    "sha256": "941f71acaf2a181d66776b3b889b72d64a90cc405b8f6c41a4b5ac8cd99a36b1",
+                    "url": "https://static.rust-lang.org/dist/2026-11-12/clippy-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
+                },
+                "rustfmt-preview": {
+                    "sha256": "f99f80bcd169e8d7de018498d61a544315ead2060fb1e7d515f8ac82c088ef83",
+                    "url": "https://static.rust-lang.org/dist/2026-11-12/rustfmt-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
+                },
+            },
+        },
         "x86_64": {
             "triple": "x86_64-unknown-linux-gnu",
             "archives": {
@@ -49,6 +70,27 @@ RUST_HOSTS = {
                 "rustfmt-preview": {
                     "sha256": "dd5f60c6b87c9fae4bfa706d3b20ce648f9e5c595473aa9a4cfb31cec7a7a8fa",
                     "url": "https://static.rust-lang.org/dist/2026-11-12/rustfmt-1.100.0-aarch64-apple-darwin.tar.xz",
+                },
+            },
+        },
+        "x86_64": {
+            "triple": "x86_64-apple-darwin",
+            "archives": {
+                "rustc": {
+                    "sha256": "d788934c1fdca7f59217bc4de90641b80cc20e4764b449aaa2dda96392378c63",
+                    "url": "https://static.rust-lang.org/dist/2026-11-12/rustc-1.100.0-x86_64-apple-darwin.tar.xz",
+                },
+                "rust-std": {
+                    "sha256": "1cc179e8e58af18b6fcfc095065a75fb6ed9afb9e33dc7fd596551cf755efe9f",
+                    "url": "https://static.rust-lang.org/dist/2026-11-12/rust-std-1.100.0-x86_64-apple-darwin.tar.xz",
+                },
+                "clippy-preview": {
+                    "sha256": "872a576dca1854cd01a84f9516cd095e12f8679a00b434ba27cf81ac0ef4bba9",
+                    "url": "https://static.rust-lang.org/dist/2026-11-12/clippy-1.100.0-x86_64-apple-darwin.tar.xz",
+                },
+                "rustfmt-preview": {
+                    "sha256": "9bec2335bf652abbba7de4be250a412cf8f3704edd84b6e8c90a709e33144d3f",
+                    "url": "https://static.rust-lang.org/dist/2026-11-12/rustfmt-1.100.0-x86_64-apple-darwin.tar.xz",
                 },
             },
         },

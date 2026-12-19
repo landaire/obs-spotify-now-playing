@@ -29,10 +29,15 @@ const OBSCONFIG_STUB: &str = "\
 ";
 
 // libobs/util/sse-intrin.h includes SIMDe, which is not part of the OBS
-// source tree. Only the __m128 type affects the generated layout; the
-// intrinsics are declared so the inline vector math in the headers parses.
+// source tree. Only the __m128 type affects the generated layout. x86
+// targets use clang's own SSE2 header, which the macOS SDK's simd headers
+// also include. Elsewhere the intrinsics are declared so the inline vector
+// math in the headers parses.
 const SIMDE_SSE2_STUB: &str = "\
 #pragma once
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#else
 typedef float __m128 __attribute__((vector_size(16), aligned(16)));
 #define _MM_SHUFFLE(z, y, x, w) (((z) << 6) | ((y) << 4) | ((x) << 2) | (w))
 __m128 _mm_add_ps(__m128 a, __m128 b);
@@ -49,6 +54,14 @@ __m128 _mm_shuffle_ps(__m128 a, __m128 b, int imm);
 __m128 _mm_set1_ps(float a);
 __m128 _mm_set_ps(float d, float c, float b, float a);
 __m128 _mm_setzero_ps(void);
+#endif
+";
+
+// libobs/util/util_uint64.h calls the MSVC intrinsic _udiv128, which
+// clang's intrin.h does not declare.
+const MSVC_INTRINSICS_STUB: &str = "\
+#pragma once
+unsigned __int64 _udiv128(unsigned __int64 high, unsigned __int64 low, unsigned __int64 divisor, unsigned __int64 *remainder);
 ";
 
 const OUTPUT_HEADER: &str = "\
@@ -84,6 +97,13 @@ const ALLOWLIST_TYPES: &[&str] = &[
 ];
 
 const ALLOWLIST_VARS: &[&str] = &["LIBOBS_API_.*", "GS_.*", "OBS_.*", "LOG_.*"];
+
+// obs-module.h declares these for the module to define, not libobs. On
+// Windows a declaration would import them from obs.dll, which lacks them.
+const MODULE_FUNCTIONS: &[&str] = &[
+    "obs_current_module",
+    "obs_module_(author|description|free_locale|get_string|load|name|post_load|set_locale|set_pointer|text|unload|ver)",
+];
 
 #[derive(Debug)]
 enum GenerateError {
@@ -220,6 +240,7 @@ fn generate(arguments: &Arguments) -> Result<(), GenerateError> {
     let stub_dir = env::temp_dir().join(format!("obs-sys-generate-{}", std::process::id()));
     write_file(&stub_dir.join("obsconfig.h"), OBSCONFIG_STUB)?;
     write_file(&stub_dir.join("simde").join("x86").join("sse2.h"), SIMDE_SSE2_STUB)?;
+    write_file(&stub_dir.join("msvc-intrinsics.h"), MSVC_INTRINSICS_STUB)?;
 
     let result = run_bindgen(arguments, clang_target, &include_dir, &stub_dir);
 
@@ -252,6 +273,10 @@ fn run_bindgen(
         clang_args.push("-isysroot".to_owned());
         clang_args.push(macos_sdk_path()?);
     }
+    if arguments.target.ends_with("-windows-msvc") {
+        clang_args.push("-include".to_owned());
+        clang_args.push("msvc-intrinsics.h".to_owned());
+    }
 
     let mut builder = bindgen::Builder::default()
         .header_contents("obs-sys-wrapper.h", WRAPPER_HEADER)
@@ -266,6 +291,12 @@ fn run_bindgen(
         .generate_comments(false)
         .formatter(bindgen::Formatter::Prettyplease);
 
+    // OBS installs obs.dll without an import library; rustc writes the
+    // imports itself.
+    if arguments.target.ends_with("-windows-msvc") {
+        builder = builder.extern_block_attrs("#[link(name = \"obs\", kind = \"raw-dylib\")]");
+    }
+
     for pattern in ALLOWLIST_FUNCTIONS {
         builder = builder.allowlist_function(pattern);
     }
@@ -275,10 +306,14 @@ fn run_bindgen(
     for pattern in ALLOWLIST_VARS {
         builder = builder.allowlist_var(pattern);
     }
+    for pattern in MODULE_FUNCTIONS {
+        builder = builder.blocklist_function(pattern);
+    }
 
     let bindings = builder.generate().map_err(|source| GenerateError::Bindgen { source })?;
 
-    Ok(bindings.to_string())
+    // bindgen ends the lines of its header with CRLF on Windows.
+    Ok(bindings.to_string().replace("\r\n", "\n"))
 }
 
 fn main() -> ExitCode {

@@ -3,7 +3,8 @@
 //! cosmic-text's macOS fallback asks for PingFang for Han characters, which
 //! macOS keeps outside the scanned font folders, so Han characters fall
 //! through to Arial Unicode MS and mix styles with the kana around them. Runs
-//! of CJK characters are given an installed CJK family explicitly instead.
+//! of CJK characters are given an installed CJK family explicitly instead,
+//! from a list per OS, so that a run uses one family on every OS.
 
 use std::collections::HashMap;
 
@@ -41,26 +42,76 @@ impl CjkLanguage {
 
     fn candidates(self) -> &'static [&'static str] {
         match self {
-            CjkLanguage::Japanese => &[
-                "Hiragino Sans",
-                "Hiragino Kaku Gothic ProN",
-                "Noto Sans CJK JP",
-                "Noto Sans JP",
-                "Yu Gothic",
-                "Meiryo",
-            ],
-            CjkLanguage::Korean => &["Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic"],
-            CjkLanguage::Chinese => &[
-                "PingFang SC",
-                "Hiragino Sans GB",
-                "Heiti SC",
-                "Noto Sans CJK SC",
-                "Noto Sans SC",
-                "Microsoft YaHei",
-                "Hiragino Sans",
-            ],
+            CjkLanguage::Japanese => candidates::JAPANESE,
+            CjkLanguage::Korean => candidates::KOREAN,
+            CjkLanguage::Chinese => candidates::CHINESE,
         }
     }
+}
+
+// Families in order of preference: the ones the OS ships, then ones that
+// are commonly installed.
+#[cfg(target_os = "macos")]
+mod candidates {
+    pub(super) const JAPANESE: &[&str] = &[
+        "Hiragino Sans",
+        "Hiragino Kaku Gothic ProN",
+        "Noto Sans CJK JP",
+        "Noto Sans JP",
+        "Yu Gothic",
+        "Meiryo",
+    ];
+    pub(super) const KOREAN: &[&str] = &["Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "Malgun Gothic"];
+    pub(super) const CHINESE: &[&str] = &[
+        "PingFang SC",
+        "Hiragino Sans GB",
+        "Heiti SC",
+        "Noto Sans CJK SC",
+        "Noto Sans SC",
+        "Microsoft YaHei",
+        "Hiragino Sans",
+    ];
+}
+
+#[cfg(windows)]
+mod candidates {
+    pub(super) const JAPANESE: &[&str] =
+        &["Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP"];
+    pub(super) const KOREAN: &[&str] = &["Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR"];
+    pub(super) const CHINESE: &[&str] = &[
+        "Microsoft YaHei UI",
+        "Microsoft YaHei",
+        "Microsoft JhengHei UI",
+        "Microsoft JhengHei",
+        "Noto Sans CJK SC",
+        "Noto Sans SC",
+    ];
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+mod candidates {
+    pub(super) const JAPANESE: &[&str] = &[
+        "Noto Sans CJK JP",
+        "Noto Sans JP",
+        "Source Han Sans JP",
+        "Source Han Sans",
+        "IPAexGothic",
+        "IPAGothic",
+        "VL Gothic",
+        "WenQuanYi Zen Hei",
+    ];
+    pub(super) const KOREAN: &[&str] =
+        &["Noto Sans CJK KR", "Noto Sans KR", "Source Han Sans KR", "NanumGothic", "WenQuanYi Zen Hei"];
+    pub(super) const CHINESE: &[&str] = &[
+        "Noto Sans CJK SC",
+        "Noto Sans SC",
+        "Source Han Sans SC",
+        "Noto Sans CJK TC",
+        "Source Han Sans TC",
+        "WenQuanYi Zen Hei",
+        "WenQuanYi Micro Hei",
+        "Droid Sans Fallback",
+    ];
 }
 
 /// Installed family per language, resolved on first use.

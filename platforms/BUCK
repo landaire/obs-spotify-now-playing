@@ -9,3 +9,41 @@ execution_platform(
     use_windows_path_separators = host_info().os.is_windows,
     visibility = ["PUBLIC"],
 )
+
+# The hosts of the reindeer platforms in reindeer.toml, which
+# build_defs/third_party.bzl limits third-party crates to.
+config_setting(
+    name = "linux-arm64",
+    constraint_values = [
+        "prelude//cpu/constraints:cpu[arm64]",
+        "prelude//os/constraints:os[linux]",
+    ],
+    visibility = ["PUBLIC"],
+)
+
+config_setting(
+    name = "linux-x86_64",
+    constraint_values = [
+        "prelude//cpu/constraints:cpu[x86_64]",
+        "prelude//os/constraints:os[linux]",
+    ],
+    visibility = ["PUBLIC"],
+)
+
+config_setting(
+    name = "macos-arm64",
+    constraint_values = [
+        "prelude//cpu/constraints:cpu[arm64]",
+        "prelude//os/constraints:os[macos]",
+    ],
+    visibility = ["PUBLIC"],
+)
+
+config_setting(
+    name = "macos-x86_64",
+    constraint_values = [
+        "prelude//cpu/constraints:cpu[x86_64]",
+        "prelude//os/constraints:os[macos]",
+    ],
+    visibility = ["PUBLIC"],
+)
