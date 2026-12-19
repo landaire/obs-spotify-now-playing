@@ -798,6 +798,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "obs-spotify-now-playing"
+version = "0.1.0"
+dependencies = [
+ "now-playing-card",
+ "obs-sys",
+ "spotify-api",
+ "thiserror",
+]
+
+[[package]]
 name = "obs-spotify-now-playing-third-party"
 version = "0.0.0"
 dependencies = [

@@ -1,0 +1,210 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --accent: #ff9a6b;
+    --accent-2: #c2477e;
+    --ink: #f4f1ee;
+    --font: "SF Pro Display", -apple-system, "Inter", "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; background: #16171b; color: #d9dbe1; font-family: var(--font); padding: 48px; }
+  h1 { font-size: 30px; font-weight: 700; color: #fff; }
+  h2 { font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 14px; letter-spacing: .02em; }
+  .sub { font-size: 16px; color: #8d919c; margin: 6px 0 28px; }
+  .note { font-size: 14px; color: #8d919c; margin-top: 10px; line-height: 1.45; }
+
+  /* Simulated 1080p stream frame, drawn at half size. */
+  .frame-wrap { width: 960px; height: 540px; border-radius: 10px; overflow: hidden; position: relative; outline: 1px solid #2a2c33; }
+  .frame { width: 1920px; height: 1080px; transform: scale(.5); transform-origin: 0 0; position: absolute; left: 0; top: 0;
+    background:
+      radial-gradient(ellipse 900px 500px at 70% 30%, rgba(120,160,200,.35), transparent 70%),
+      radial-gradient(ellipse 700px 300px at 20% 80%, rgba(40,80,60,.5), transparent 70%),
+      linear-gradient(180deg, #4c6a86 0%, #2e4256 45%, #1b2a22 46%, #233528 100%); }
+  .frame .hud { position: absolute; right: 40px; top: 36px; font: 600 26px var(--font); color: rgba(255,255,255,.75); text-shadow: 0 2px 4px #000; }
+  .frame .ship { position: absolute; left: 820px; top: 430px; width: 420px; height: 60px; background: #1c2128; clip-path: polygon(0 40%, 8% 0, 92% 0, 100% 40%, 96% 100%, 4% 100%); opacity: .9; }
+  .frame .cam { position: absolute; right: 40px; bottom: 40px; width: 420px; height: 236px; border-radius: 14px; background: linear-gradient(135deg,#3b3f4a,#23252b); box-shadow: 0 8px 24px rgba(0,0,0,.5); display: grid; place-items: center; font: 500 22px var(--font); color: #777; }
+  /* Each overlay is its own OBS source. The user positions and scales it like any image. */
+  .frame .np { position: absolute; left: 40px; bottom: 40px; transform: scale(1.25); transform-origin: 0 100%; }
+  .frame .vis { position: absolute; left: 40px; top: 40px; width: 1000px; height: 240px; border-radius: 6px;
+    background: repeating-linear-gradient(90deg, rgba(255,154,107,.16) 0 6px, transparent 6px 14px); }
+  /* OBS selection outline with resize handles. */
+  .sel { outline: 3px solid #e03c3c; outline-offset: 0; }
+  .sel::before { content: attr(data-name); position: absolute; left: 0; top: -38px; font: 600 20px var(--font); color: #fff; background: #e03c3c; padding: 4px 10px; border-radius: 4px 4px 0 0; white-space: nowrap; }
+  .handles i { position: absolute; width: 12px; height: 12px; background: #e03c3c; }
+  .handles i:nth-child(1) { left: -7px; top: -7px; } .handles i:nth-child(2) { right: -7px; top: -7px; }
+  .handles i:nth-child(3) { left: -7px; bottom: -7px; } .handles i:nth-child(4) { right: -7px; bottom: -7px; }
+
+  /* Album art placeholder. Real art comes from the Spotify image URL. */
+  .art { border-radius: 10px; flex: none; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 30% 35%, #ffd08a 0 12%, transparent 13%),
+      radial-gradient(circle at 70% 70%, rgba(255,255,255,.15) 0 30%, transparent 31%),
+      conic-gradient(from 210deg at 60% 60%, #ff7a59, #c2477e, #5a2a82, #ff7a59);
+    box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+
+  /* Layout A: card. */
+  .card { width: 640px; height: 176px; border-radius: 18px; padding: 16px; display: flex; gap: 20px; color: var(--ink); position: relative; overflow: hidden;
+    background:
+      radial-gradient(ellipse 360px 220px at 0% 50%, rgba(255,122,89,.38), transparent 70%),
+      radial-gradient(ellipse 300px 200px at 100% 100%, rgba(194,71,126,.28), transparent 70%),
+      rgba(14,14,18,.78);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.08); }
+  .card .art { width: 144px; height: 144px; }
+  .meta { display: flex; flex-direction: column; min-width: 0; flex: 1; padding-top: 2px; }
+  .label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: .16em; color: var(--accent); }
+  .eq { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+  .eq i { width: 3px; background: var(--accent); border-radius: 1px; }
+  .eq i:nth-child(1) { height: 60%; } .eq i:nth-child(2) { height: 100%; } .eq i:nth-child(3) { height: 40%; } .eq i:nth-child(4) { height: 75%; }
+  .title { font-size: 30px; font-weight: 700; line-height: 1.15; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .artist { font-size: 20px; font-weight: 500; opacity: .8; margin-top: 2px; white-space: nowrap; }
+  .album { font-size: 15px; opacity: .5; margin-top: 3px; white-space: nowrap; }
+  .progress { margin-top: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; font-variant-numeric: tabular-nums; opacity: .85; }
+  .bar { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); position: relative; }
+  .bar b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .bar b::after { content: ""; position: absolute; right: -5px; top: -3px; width: 10px; height: 10px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px var(--accent); }
+
+  /* States. */
+  .paused { filter: saturate(.35); }
+  .paused .art::before { content: ""; position: absolute; inset: 0; z-index: 1; background: rgba(0,0,0,.45) center/36px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='4' width='5' height='16' rx='1' fill='white'/%3E%3Crect x='14' y='4' width='5' height='16' rx='1' fill='white'/%3E%3C/svg%3E"); }
+  .paused .label { color: #bbb; } .paused .eq i { background: #bbb; height: 25% !important; }
+  .marquee .title { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 85%, transparent 100%); }
+  .marquee .title span { display: inline-block; transform: translateX(-120px); }
+
+  .states { display: grid; grid-template-columns: 640px; gap: 26px; }
+  .state-cap { font-size: 14px; color: #8d919c; margin-top: 8px; }
+
+  /* Layout B: tile. */
+  .tile { width: 300px; border-radius: 20px; padding: 16px; color: var(--ink); position: relative; overflow: hidden;
+    background: radial-gradient(ellipse 300px 260px at 50% 0%, rgba(255,122,89,.42), transparent 70%), rgba(14,14,18,.8);
+    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.08); }
+  .tile .art { width: 268px; height: 268px; }
+  .tile .label { margin-top: 14px; }
+  .tile .title { font-size: 24px; margin-top: 6px; }
+  .tile .artist { font-size: 17px; }
+  .tile .progress { margin-top: 14px; }
+
+  /* Layout C: strip. */
+  .strip { width: 760px; height: 64px; border-radius: 32px; padding: 8px 22px 8px 8px; display: flex; align-items: center; gap: 14px; color: var(--ink); position: relative; overflow: hidden;
+    background: linear-gradient(90deg, rgba(255,122,89,.35), transparent 45%), rgba(14,14,18,.8);
+    box-shadow: 0 8px 24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.08); }
+  .strip .art { width: 48px; height: 48px; border-radius: 24px; }
+  .strip .line { font-size: 19px; white-space: nowrap; flex: 1; }
+  .strip .line b { font-weight: 700; } .strip .line span { opacity: .7; }
+  .strip .time { font-size: 13px; opacity: .7; font-variant-numeric: tabular-nums; }
+  .strip .thin { position: absolute; left: 0; bottom: 0; height: 3px; width: 46%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+  .row { display: flex; gap: 56px; align-items: flex-start; }
+  .section { margin-top: 44px; }
+  .spec { font-size: 14px; line-height: 1.6; color: #b9bcc5; width: 760px; }
+  .spec b { color: #fff; font-weight: 600; }
+  .alts { display: flex; gap: 48px; align-items: flex-start; }
+  .tag { display: inline-block; font: 700 12px var(--font); letter-spacing: .1em; padding: 3px 8px; border-radius: 6px; background: #2a2c33; color: #c9ccd4; margin-left: 8px; vertical-align: 2px; }
+  .tag.rec { background: rgba(255,154,107,.18); color: var(--accent); }
+</style>
+</head>
+<body>
+  <h1>Spotify Now Playing overlay, mockup</h1>
+  <div class="sub">Two separate OBS sources: Spotify Now Playing (this version) and Spotify Visualizer (later). Each draws at its own size, and you place and scale it in the scene like any other source.</div>
+
+  <div class="row">
+    <div>
+      <h2>A. Card in a scene, scaled to 125% by the user <span class="tag rec">RECOMMENDED</span></h2>
+      <div class="frame-wrap">
+        <div class="frame">
+          <div class="hud">12:41 &nbsp; 1,284 dmg</div>
+          <div class="ship"></div>
+          <div class="cam">webcam</div>
+          <div class="vis sel" data-name="Spotify Visualizer (later)"><div class="handles"><i></i><i></i><i></i><i></i></div></div>
+          <div class="np sel" data-name="Spotify Now Playing"><div class="handles"><i></i><i></i><i></i><i></i></div>
+            <div class="card">
+              <div class="art"></div>
+              <div class="meta">
+                <div class="label"><div class="eq"><i></i><i></i><i></i><i></i></div>NOW PLAYING</div>
+                <div class="title">Polar Drift</div>
+                <div class="artist">Kaito Mirai</div>
+                <div class="album">Low Orbit &middot; 2024</div>
+                <div class="progress"><span>1:42</span><div class="bar"><b style="width:44%"></b></div><span>3:51</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="note">Red outlines are OBS's selection boxes. The visualizer is a separate source you can put anywhere, or not use at all. It is not part of this first version.</div>
+    </div>
+
+    <div class="spec">
+      <h2>Card anatomy (at 100% scale)</h2>
+      <b>Size</b> 640 x 176, 18 px corner radius, 16 px padding. That is the source's own size. Scale it in OBS to fit your canvas.<br>
+      <b>Artwork</b> 144 x 144 from the 640 px Spotify image, 10 px radius. Crossfades on track change.<br>
+      <b>Background</b> 78% black with two glows tinted by colors sampled from the artwork, so each song gets its own look.<br>
+      <b>Label</b> "NOW PLAYING" in the artwork's accent color. The four bars are static now. Audio can drive them later.<br>
+      <b>Title</b> 30 px bold. Too long titles scroll after a 3 s pause, then return.<br>
+      <b>Artist</b> 20 px, 80% opacity. Multiple artists joined with commas.<br>
+      <b>Album</b> 15 px, 50% opacity, with release year.<br>
+      <b>Progress</b> Interpolated every frame between polls, so the bar moves smoothly.<br>
+      <b>Nothing playing</b> The card fades out after 5 s and fades back in on the next track.<br>
+      <b>Settings</b> Layout, which lines to show, corner radius, background opacity, font, accent color (from artwork or fixed).
+      <div class="section">
+        <h2>States</h2>
+        <div class="states">
+          <div>
+            <div class="card paused">
+              <div class="art"></div>
+              <div class="meta">
+                <div class="label"><div class="eq"><i></i><i></i><i></i><i></i></div>PAUSED</div>
+                <div class="title">Polar Drift</div>
+                <div class="artist">Kaito Mirai</div>
+                <div class="album">Low Orbit &middot; 2024</div>
+                <div class="progress"><span>1:42</span><div class="bar"><b style="width:44%"></b></div><span>3:51</span></div>
+              </div>
+            </div>
+            <div class="state-cap">Paused: desaturated, pause mark over the art.</div>
+          </div>
+          <div>
+            <div class="card marquee">
+              <div class="art"></div>
+              <div class="meta">
+                <div class="label"><div class="eq"><i></i><i></i><i></i><i></i></div>NOW PLAYING</div>
+                <div class="title"><span>A Very Long Song Title That Will Not Fit (Extended Mix)</span></div>
+                <div class="artist">Kaito Mirai, Hollow Coast</div>
+                <div class="album">Low Orbit (Deluxe) &middot; 2024</div>
+                <div class="progress"><span>0:12</span><div class="bar"><b style="width:3%"></b></div><span>7:04</span></div>
+              </div>
+            </div>
+            <div class="state-cap">Long title: scrolls with a fade at the right edge.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Alternative layouts, same data and settings</h2>
+    <div class="alts">
+      <div>
+        <div class="tile">
+          <div class="art"></div>
+          <div class="label"><div class="eq"><i></i><i></i><i></i><i></i></div>NOW PLAYING</div>
+          <div class="title">Polar Drift</div>
+          <div class="artist">Kaito Mirai</div>
+          <div class="progress"><span>1:42</span><div class="bar"><b style="width:44%"></b></div><span>3:51</span></div>
+        </div>
+        <div class="state-cap">B. Tile, 300 x 420. For a side column or a "just chatting" scene.</div>
+      </div>
+      <div>
+        <div class="strip">
+          <div class="art"></div>
+          <div class="line"><b>Polar Drift</b> <span>&nbsp;&middot;&nbsp; Kaito Mirai</span></div>
+          <div class="time">1:42 / 3:51</div>
+          <div class="thin"></div>
+        </div>
+        <div class="state-cap">C. Strip, 760 x 64. For gameplay where screen space is tight.</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

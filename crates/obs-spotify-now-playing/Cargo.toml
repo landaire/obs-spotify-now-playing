@@ -1,0 +1,17 @@
+[package]
+name = "obs-spotify-now-playing"
+description = "OBS source that shows the track playing on Spotify"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+now-playing-card.workspace = true
+obs-sys.workspace = true
+spotify-api.workspace = true
+thiserror.workspace = true

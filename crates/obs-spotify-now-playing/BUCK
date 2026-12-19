@@ -1,0 +1,34 @@
+load("//build_defs:obs.bzl", "obs_plugin_bundle")
+load("//build_defs:workspace.bzl", "LIBOBS_LINK_FLAGS", "LTO_FLAGS", "OBS_APP_PATH", "REQUIRES_OBS", "WORKSPACE_VERSION", "workspace_library")
+
+# The module resolves libobs symbols from the OBS process that loads it.
+# Tests are executables, so they link libobs itself. LTO_FLAGS apply to the
+# cdylib, the shipped artifact.
+workspace_library(
+    package = "obs-spotify-now-playing",
+    rustc_flags = LTO_FLAGS + select({
+        "prelude//os:macos": [
+            "-Clink-arg=-undefined",
+            "-Clink-arg=dynamic_lookup",
+        ],
+        "DEFAULT": [],
+    }),
+    test_labels = [REQUIRES_OBS],
+    test_run_env = {"OBS_APP_PATH": OBS_APP_PATH},
+    test_rustc_flags = LIBOBS_LINK_FLAGS,
+    deps = [
+        "//crates/now-playing-card:now-playing-card",
+        "//crates/obs-sys:obs-sys",
+        "//crates/spotify-api:spotify-api",
+        "//third-party/rust:thiserror",
+    ],
+)
+
+obs_plugin_bundle(
+    name = "plugin",
+    bundle_identifier = "io.github.landaire.obs-spotify-now-playing",
+    library = ":obs-spotify-now-playing[cdylib]",
+    plugin_name = "obs-spotify-now-playing",
+    version = WORKSPACE_VERSION,
+    visibility = ["PUBLIC"],
+)

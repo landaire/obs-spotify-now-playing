@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/now-playing-card",
+    "crates/obs-spotify-now-playing",
     "crates/obs-sys",
     "crates/obs-sys-generate",
     "crates/spotify-api",
