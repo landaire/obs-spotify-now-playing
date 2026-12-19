@@ -1,0 +1,66 @@
+---
+source: crates/now-playing-card/src/sample_art.rs
+expression: palettes
+---
+[
+    (
+        "warm",
+        Palette {
+            accent: Rgb {
+                r: 237,
+                g: 117,
+                b: 108,
+            },
+            glow_primary: Rgb {
+                r: 236,
+                g: 116,
+                b: 107,
+            },
+            glow_secondary: Rgb {
+                r: 169,
+                g: 75,
+                b: 130,
+            },
+        },
+    ),
+    (
+        "cool",
+        Palette {
+            accent: Rgb {
+                r: 74,
+                g: 162,
+                b: 254,
+            },
+            glow_primary: Rgb {
+                r: 54,
+                g: 190,
+                b: 236,
+            },
+            glow_secondary: Rgb {
+                r: 61,
+                g: 93,
+                b: 177,
+            },
+        },
+    ),
+    (
+        "gray",
+        Palette {
+            accent: Rgb {
+                r: 209,
+                g: 209,
+                b: 209,
+            },
+            glow_primary: Rgb {
+                r: 114,
+                g: 114,
+                b: 114,
+            },
+            glow_secondary: Rgb {
+                r: 99,
+                g: 99,
+                b: 99,
+            },
+        },
+    ),
+]

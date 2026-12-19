@@ -1,0 +1,21 @@
+[package]
+name = "now-playing-card"
+description = "Draws the now playing overlay layouts into RGBA images"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "now-playing-preview"
+path = "src/bin/now_playing_preview.rs"
+
+[dependencies]
+cosmic-text.workspace = true
+image.workspace = true
+thiserror.workspace = true
+tiny-skia.workspace = true
+
+[dev-dependencies]
+insta.workspace = true

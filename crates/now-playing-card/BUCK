@@ -1,0 +1,24 @@
+load("//build_defs:workspace.bzl", "workspace_library", "workspace_package_binary")
+
+DEPS = [
+    "//third-party/rust:cosmic-text",
+    "//third-party/rust:image",
+    "//third-party/rust:thiserror",
+    "//third-party/rust:tiny-skia",
+]
+
+workspace_library(
+    package = "now-playing-card",
+    data = glob(["fonts/*.ttf"]),
+    test_deps = ["//third-party/rust:insta"],
+    deps = DEPS,
+)
+
+# `buck2 run //:now-playing-preview -- <directory>` draws every layout and
+# state into PNG files.
+workspace_package_binary(
+    name = "now-playing-preview",
+    package = "now-playing-card",
+    crate_root = "src/bin/now_playing_preview.rs",
+    deps = [":now-playing-card"] + DEPS,
+)
