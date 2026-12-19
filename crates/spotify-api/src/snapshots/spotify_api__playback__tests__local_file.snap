@@ -1,0 +1,28 @@
+---
+source: crates/spotify-api/src/playback.rs
+expression: "parse_fixture(\"currently_playing_local_file.json\")"
+---
+Some(
+    Playback {
+        is_playing: true,
+        progress: Some(
+            45s,
+        ),
+        item: Item {
+            id: ItemId(
+                "spotify:local:Field+Recordist:Home+Tapes:Morning+Birds:187",
+            ),
+            kind: Track,
+            title: "Morning Birds",
+            artists: [
+                "Field Recordist",
+            ],
+            album: Some(
+                "Home Tapes",
+            ),
+            release_year: None,
+            duration: 187s,
+            images: [],
+        },
+    },
+)

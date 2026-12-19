@@ -1,0 +1,5 @@
+---
+source: crates/spotify-api/src/auth.rs
+expression: "authorize_url(&client_id(), &state, &verifier.challenge())"
+---
+https://accounts.spotify.com/authorize?response_type=code&client_id=0123456789abcdef0123456789abcdef&scope=user-read-currently-playing+user-read-playback-state&redirect_uri=http%3A%2F%2F127.0.0.1%3A8888%2Fcallback&state=c3RhdGU&code_challenge_method=S256&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM

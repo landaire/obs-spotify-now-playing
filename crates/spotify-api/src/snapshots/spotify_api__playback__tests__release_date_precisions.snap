@@ -1,0 +1,24 @@
+---
+source: crates/spotify-api/src/playback.rs
+expression: years
+---
+[
+    (
+        "currently_playing_release_year.json",
+        Some(
+            2024,
+        ),
+    ),
+    (
+        "currently_playing_release_month.json",
+        Some(
+            2024,
+        ),
+    ),
+    (
+        "currently_playing_release_day.json",
+        Some(
+            2024,
+        ),
+    ),
+]

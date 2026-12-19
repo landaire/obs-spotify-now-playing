@@ -1,0 +1,64 @@
+---
+source: crates/spotify-api/src/playback.rs
+expression: "parse_fixture(\"currently_playing_episode_show_images.json\")"
+---
+Some(
+    Playback {
+        is_playing: true,
+        progress: Some(
+            1s,
+        ),
+        item: Item {
+            id: ItemId(
+                "512ojhOuo1ktJprKbVcKyQ",
+            ),
+            kind: Episode,
+            title: "Wednesday, December 16, 2026",
+            artists: [
+                "Up First",
+            ],
+            album: Some(
+                "Up First",
+            ),
+            release_year: Some(
+                2026,
+            ),
+            duration: 845s,
+            images: [
+                Image {
+                    url: ImageUrl(
+                        "https://i.scdn.co/image/ab6765630000ba8a5d0640",
+                    ),
+                    width: Some(
+                        640,
+                    ),
+                    height: Some(
+                        640,
+                    ),
+                },
+                Image {
+                    url: ImageUrl(
+                        "https://i.scdn.co/image/ab6765630000ba8a5d0300",
+                    ),
+                    width: Some(
+                        300,
+                    ),
+                    height: Some(
+                        300,
+                    ),
+                },
+                Image {
+                    url: ImageUrl(
+                        "https://i.scdn.co/image/ab6765630000ba8a5d0064",
+                    ),
+                    width: Some(
+                        64,
+                    ),
+                    height: Some(
+                        64,
+                    ),
+                },
+            ],
+        },
+    },
+)

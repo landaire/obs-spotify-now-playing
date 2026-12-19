@@ -1,0 +1,5 @@
+---
+source: crates/spotify-api/src/playback.rs
+expression: "parse_fixture(\"currently_playing_ad.json\")"
+---
+None

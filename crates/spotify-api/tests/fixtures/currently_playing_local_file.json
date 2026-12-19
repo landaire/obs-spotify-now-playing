@@ -1,0 +1,53 @@
+{
+  "timestamp": 1734494400123,
+  "context": null,
+  "progress_ms": 45000,
+  "item": {
+    "album": {
+      "album_type": null,
+      "artists": [],
+      "available_markets": [],
+      "external_urls": {},
+      "href": null,
+      "id": null,
+      "images": [],
+      "name": "Home Tapes",
+      "release_date": null,
+      "release_date_precision": null,
+      "type": "album",
+      "uri": null
+    },
+    "artists": [
+      {
+        "external_urls": {},
+        "href": null,
+        "id": null,
+        "name": "Field Recordist",
+        "type": "artist",
+        "uri": null
+      }
+    ],
+    "available_markets": [],
+    "disc_number": 0,
+    "duration_ms": 187000,
+    "explicit": false,
+    "external_ids": {},
+    "external_urls": {},
+    "href": null,
+    "id": null,
+    "is_local": true,
+    "name": "Morning Birds",
+    "popularity": 0,
+    "preview_url": null,
+    "track_number": 0,
+    "type": "track",
+    "uri": "spotify:local:Field+Recordist:Home+Tapes:Morning+Birds:187"
+  },
+  "currently_playing_type": "track",
+  "actions": {
+    "disallows": {
+      "resuming": true
+    }
+  },
+  "is_playing": true
+}

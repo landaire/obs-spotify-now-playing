@@ -1,0 +1,10 @@
+---
+source: crates/spotify-api/src/auth.rs
+expression: "SessionRecord::from_session(&session)"
+---
+{
+  "client_id": "0123456789abcdef0123456789abcdef",
+  "access_token": "fixture-access-token-3",
+  "refresh_token": "previous-refresh-token",
+  "expires_at_epoch_seconds": 1700003600
+}

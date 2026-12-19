@@ -1,0 +1,27 @@
+load("//build_defs:workspace.bzl", "workspace_library", "workspace_package_binary")
+
+DEPS = [
+    "//third-party/rust:base64",
+    "//third-party/rust:form_urlencoded",
+    "//third-party/rust:getrandom",
+    "//third-party/rust:serde",
+    "//third-party/rust:serde_json",
+    "//third-party/rust:sha2",
+    "//third-party/rust:thiserror",
+    "//third-party/rust:ureq",
+]
+
+workspace_library(
+    package = "spotify-api",
+    test_deps = ["//third-party/rust:insta"],
+    deps = DEPS,
+)
+
+# `buck2 run //:spotify-sign-in` signs in to Spotify and stores the session
+# where the OBS plugin reads it.
+workspace_package_binary(
+    name = "spotify-sign-in",
+    package = "spotify-api",
+    crate_root = "src/bin/spotify_sign_in.rs",
+    deps = [":spotify-api"] + DEPS,
+)

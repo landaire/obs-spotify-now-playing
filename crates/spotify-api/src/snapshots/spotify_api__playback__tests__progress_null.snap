@@ -1,0 +1,63 @@
+---
+source: crates/spotify-api/src/playback.rs
+expression: "parse_fixture(\"currently_playing_progress_null.json\")"
+---
+Some(
+    Playback {
+        is_playing: true,
+        progress: None,
+        item: Item {
+            id: ItemId(
+                "0VjIjW4GlUZAMYd2vXMi3b",
+            ),
+            kind: Track,
+            title: "Blinding Lights",
+            artists: [
+                "The Weeknd",
+                "Travis Scott",
+            ],
+            album: Some(
+                "After Hours",
+            ),
+            release_year: Some(
+                2020,
+            ),
+            duration: 231.68s,
+            images: [
+                Image {
+                    url: ImageUrl(
+                        "https://i.scdn.co/image/ab67616d0000b273a10640",
+                    ),
+                    width: Some(
+                        640,
+                    ),
+                    height: Some(
+                        640,
+                    ),
+                },
+                Image {
+                    url: ImageUrl(
+                        "https://i.scdn.co/image/ab67616d0000b273a10300",
+                    ),
+                    width: Some(
+                        300,
+                    ),
+                    height: Some(
+                        300,
+                    ),
+                },
+                Image {
+                    url: ImageUrl(
+                        "https://i.scdn.co/image/ab67616d0000b273a10064",
+                    ),
+                    width: Some(
+                        64,
+                    ),
+                    height: Some(
+                        64,
+                    ),
+                },
+            ],
+        },
+    },
+)

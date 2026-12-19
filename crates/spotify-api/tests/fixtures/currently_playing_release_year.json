@@ -1,0 +1,114 @@
+{
+  "timestamp": 1734494400123,
+  "context": {
+    "external_urls": {
+      "spotify": "https://open.spotify.com/album/4yP0hdKOZPNshxUOjY0cZj"
+    },
+    "href": "https://api.spotify.com/v1/albums/4yP0hdKOZPNshxUOjY0cZj",
+    "type": "album",
+    "uri": "spotify:album:4yP0hdKOZPNshxUOjY0cZj"
+  },
+  "progress_ms": 102345,
+  "item": {
+    "album": {
+      "album_type": "album",
+      "artists": [
+        {
+          "external_urls": {
+            "spotify": "https://open.spotify.com/artist/1Xyo4u8uXC1ZmMpatF05PJ"
+          },
+          "href": "https://api.spotify.com/v1/artists/1Xyo4u8uXC1ZmMpatF05PJ",
+          "id": "1Xyo4u8uXC1ZmMpatF05PJ",
+          "name": "The Weeknd",
+          "type": "artist",
+          "uri": "spotify:artist:1Xyo4u8uXC1ZmMpatF05PJ"
+        }
+      ],
+      "available_markets": [
+        "US",
+        "CA",
+        "GB"
+      ],
+      "external_urls": {
+        "spotify": "https://open.spotify.com/album/4yP0hdKOZPNshxUOjY0cZj"
+      },
+      "href": "https://api.spotify.com/v1/albums/4yP0hdKOZPNshxUOjY0cZj",
+      "id": "4yP0hdKOZPNshxUOjY0cZj",
+      "images": [
+        {
+          "height": 640,
+          "url": "https://i.scdn.co/image/ab67616d0000b273a10640",
+          "width": 640
+        },
+        {
+          "height": 300,
+          "url": "https://i.scdn.co/image/ab67616d0000b273a10300",
+          "width": 300
+        },
+        {
+          "height": 64,
+          "url": "https://i.scdn.co/image/ab67616d0000b273a10064",
+          "width": 64
+        }
+      ],
+      "name": "After Hours",
+      "release_date": "2024",
+      "release_date_precision": "year",
+      "total_tracks": 14,
+      "type": "album",
+      "uri": "spotify:album:4yP0hdKOZPNshxUOjY0cZj"
+    },
+    "artists": [
+      {
+        "external_urls": {
+          "spotify": "https://open.spotify.com/artist/1Xyo4u8uXC1ZmMpatF05PJ"
+        },
+        "href": "https://api.spotify.com/v1/artists/1Xyo4u8uXC1ZmMpatF05PJ",
+        "id": "1Xyo4u8uXC1ZmMpatF05PJ",
+        "name": "The Weeknd",
+        "type": "artist",
+        "uri": "spotify:artist:1Xyo4u8uXC1ZmMpatF05PJ"
+      },
+      {
+        "external_urls": {
+          "spotify": "https://open.spotify.com/artist/0Y5tJX1MQlPlqiwlOH1tJY"
+        },
+        "href": "https://api.spotify.com/v1/artists/0Y5tJX1MQlPlqiwlOH1tJY",
+        "id": "0Y5tJX1MQlPlqiwlOH1tJY",
+        "name": "Travis Scott",
+        "type": "artist",
+        "uri": "spotify:artist:0Y5tJX1MQlPlqiwlOH1tJY"
+      }
+    ],
+    "available_markets": [
+      "US",
+      "CA",
+      "GB"
+    ],
+    "disc_number": 1,
+    "duration_ms": 231680,
+    "explicit": true,
+    "external_ids": {
+      "isrc": "USUG12000497"
+    },
+    "external_urls": {
+      "spotify": "https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b"
+    },
+    "href": "https://api.spotify.com/v1/tracks/0VjIjW4GlUZAMYd2vXMi3b",
+    "id": "0VjIjW4GlUZAMYd2vXMi3b",
+    "is_local": false,
+    "name": "Blinding Lights",
+    "popularity": 88,
+    "preview_url": null,
+    "track_number": 9,
+    "type": "track",
+    "uri": "spotify:track:0VjIjW4GlUZAMYd2vXMi3b"
+  },
+  "currently_playing_type": "track",
+  "actions": {
+    "disallows": {
+      "resuming": true
+    }
+  },
+  "is_playing": true
+}
