@@ -15,9 +15,11 @@ use obs_sys::obs_property_t;
 use obs_sys::obs_source_info;
 use obs_sys::obs_source_t;
 
+use crate::audio::AudioInput;
 use crate::feed::Feed;
 use crate::feed::FeedProvider;
 use crate::feed::FeedStatus;
+use crate::module;
 use crate::settings;
 use crate::settings::AccountButtons;
 use crate::texture::FrameTexture;
@@ -68,6 +70,8 @@ struct SourceState {
     texture: Option<FrameTexture>,
     /// When the frame being drawn was ticked.
     frame_time: Instant,
+    /// The audio the visualizer follows, when an audio source is chosen.
+    audio: Option<AudioInput>,
 }
 
 impl NowPlayingSource {
@@ -98,7 +102,7 @@ where
     };
     let fonts = Fonts::shared();
     // SAFETY: libobs passes the live settings of the new source.
-    let style = unsafe { settings::style(settings) };
+    let (style, audio) = unsafe { (settings::style(settings), audio_input(settings, None)) };
     let feed = P::acquire();
     let status = feed.state().status;
 
@@ -111,6 +115,7 @@ where
             notice: None,
             texture: None,
             frame_time: Instant::now(),
+            audio,
         }),
         fonts,
     };
@@ -211,7 +216,32 @@ unsafe extern "C" fn update(data: *mut c_void, settings: *mut obs_data_t) {
     // SAFETY: libobs calls this with the source's data and live settings.
     let (source, style) = unsafe { (source(data), settings::style(settings)) };
 
-    source.state().overlay.set_style(style);
+    let mut state = source.state();
+    state.overlay.set_style(style);
+    // SAFETY: `settings` is live.
+    state.audio = unsafe { audio_input(settings, state.audio.take()) };
+}
+
+/// The audio input the settings choose, keeping `current` when it already
+/// listens to that source.
+///
+/// # Safety
+/// `settings` is a live obs_data.
+unsafe fn audio_input(settings: *mut obs_data_t, current: Option<AudioInput>) -> Option<AudioInput> {
+    // SAFETY: forwarded.
+    let name = unsafe { settings::audio_source(settings) }?;
+    if let Some(current) = current
+        && current.name() == name
+    {
+        return Some(current);
+    }
+
+    let input = AudioInput::new(name);
+    if input.is_none() {
+        module::log_warning("OBS reports no audio format; the visualizer has no audio");
+    }
+
+    input
 }
 
 unsafe extern "C" fn video_tick(data: *mut c_void, _seconds: f32) {
@@ -223,6 +253,8 @@ unsafe extern "C" fn video_tick(data: *mut c_void, _seconds: f32) {
     let status_changed = {
         let mut state = source.state();
         state.overlay.update(now, feed.playback.as_ref());
+        let SourceState { overlay, audio, .. } = &mut *state;
+        overlay.set_visualizer(audio.as_mut().map(|audio| audio.frame(now)));
         state.frame_time = now;
         let changed = state.status != feed.status;
         if changed {

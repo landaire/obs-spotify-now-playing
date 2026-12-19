@@ -10,15 +10,21 @@ use std::time::Duration;
 use std::time::Instant;
 
 use image::RgbaImage;
+use now_playing_card::AccentColor;
 use now_playing_card::Artwork;
 use now_playing_card::Fonts;
 use now_playing_card::Layout;
 use now_playing_card::Overlay;
 use now_playing_card::Playback;
+use now_playing_card::Rgb;
 use now_playing_card::SampleArt;
 use now_playing_card::Style;
 use now_playing_card::Track;
 use now_playing_card::TrackId;
+use now_playing_card::VisualizerColors;
+use now_playing_card::VisualizerFrame;
+use now_playing_card::VisualizerMode;
+use now_playing_card::VisualizerStyle;
 
 /// Scene color behind the overlays on the contact sheet.
 const SCENE: [u8; 3] = [52, 55, 62];
@@ -35,7 +41,7 @@ enum PreviewError {
     Artwork { source: now_playing_card::ArtworkError },
 
     #[error("{state} for {layout} drew no frame")]
-    NoFrame { layout: &'static str, state: &'static str },
+    NoFrame { layout: &'static str, state: String },
 }
 
 struct Arts {
@@ -46,12 +52,22 @@ struct Arts {
 
 /// One preview image: how to drive the overlay and when to draw.
 struct Scenario {
-    name: &'static str,
+    name: String,
     hide_when_paused: bool,
 
     /// Playback updates as (offset from start, playback).
     updates: Vec<(Duration, Playback)>,
     draw_at: Duration,
+
+    /// Visualizer and accent, drawn with synthetic audio. None draws without
+    /// an audio source.
+    visualizer: Option<VisualizerPreview>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct VisualizerPreview {
+    style: VisualizerStyle,
+    accent: AccentColor,
 }
 
 struct Rendered {
@@ -96,11 +112,12 @@ fn scenarios(arts: &Arts, start: Instant) -> Vec<Scenario> {
         progress: Some(Duration::from_secs(progress)),
         observed_at: at(observed),
     };
-    let steady = |name: &'static str, track: Arc<Track>| Scenario {
-        name,
+    let steady = |name: &str, track: Arc<Track>| Scenario {
+        name: name.to_owned(),
         hide_when_paused: true,
         updates: vec![(Duration::ZERO, playing(track, 102, 0.0))],
         draw_at: Duration::from_secs(1),
+        visualizer: None,
     };
 
     let long_title = track(
@@ -122,13 +139,14 @@ fn scenarios(arts: &Arts, start: Instant) -> Vec<Scenario> {
     );
     let no_art = track("bare", "Polar Drift", &["Kaito Mirai"], "Low Orbit", Duration::from_secs(231), None);
 
-    vec![
+    let mut scenarios = vec![
         steady("playing-warm", polar(&arts.warm)),
         Scenario {
-            name: "unknown-progress",
+            name: String::from("unknown-progress"),
             hide_when_paused: true,
             updates: vec![(Duration::ZERO, Playback { progress: None, ..playing(polar(&arts.warm), 0, 0.0) })],
             draw_at: Duration::from_secs(1),
+            visualizer: None,
         },
         steady(
             "playing-cool",
@@ -139,24 +157,26 @@ fn scenarios(arts: &Arts, start: Instant) -> Vec<Scenario> {
             track("gray", "Static Season", &["The Lanterns"], "Monochrome", Duration::from_secs(305), Some(&arts.gray)),
         ),
         Scenario {
-            name: "paused",
+            name: String::from("paused"),
             hide_when_paused: false,
             updates: vec![
                 (Duration::ZERO, playing(polar(&arts.warm), 102, 0.0)),
                 (Duration::from_millis(500), Playback { playing: false, ..playing(polar(&arts.warm), 102, 0.5) }),
             ],
             draw_at: Duration::from_secs(2),
+            visualizer: None,
         },
         Scenario {
-            name: "marquee",
+            name: String::from("marquee"),
             hide_when_paused: true,
             updates: vec![(Duration::ZERO, playing(long_title, 12, 0.0))],
             draw_at: Duration::from_secs(6),
+            visualizer: None,
         },
         steady("cjk", cjk_title),
         steady("no-artwork", no_art),
         Scenario {
-            name: "track-change",
+            name: String::from("track-change"),
             hide_when_paused: true,
             updates: vec![
                 (Duration::ZERO, playing(polar(&arts.warm), 102, 0.0)),
@@ -177,18 +197,98 @@ fn scenarios(arts: &Arts, start: Instant) -> Vec<Scenario> {
                 ),
             ],
             draw_at: Duration::from_millis(1250),
+            visualizer: None,
         },
         Scenario {
-            name: "half-faded",
+            name: String::from("half-faded"),
             hide_when_paused: true,
             updates: vec![(Duration::ZERO, playing(polar(&arts.warm), 102, 0.0))],
             draw_at: Duration::from_millis(200),
+            visualizer: None,
         },
-    ]
+    ];
+
+    let modes = VisualizerMode::ALL.into_iter().filter(|mode| *mode != VisualizerMode::Off);
+    for (mode, colors) in modes.flat_map(|mode| VisualizerColors::ALL.map(|colors| (mode, colors))) {
+        let name = match colors {
+            VisualizerColors::Artwork => mode.id().to_owned(),
+            VisualizerColors::Accent | VisualizerColors::White => format!("{}-{}", mode.id(), colors.id()),
+        };
+        let visualizer =
+            VisualizerPreview { style: VisualizerStyle { mode, colors }, accent: AccentColor::FromArtwork };
+        scenarios.push(Scenario { visualizer: Some(visualizer), ..steady(&name, polar(&arts.warm)) });
+    }
+
+    // A fixed accent replaces the album art accent in the visualizer too.
+    let fixed = VisualizerPreview {
+        style: VisualizerStyle { mode: VisualizerMode::MirroredSpectrum, colors: VisualizerColors::Artwork },
+        accent: AccentColor::Fixed(Rgb::new(0x4f, 0xd1, 0xc5)),
+    };
+    scenarios.push(Scenario { visualizer: Some(fixed), ..steady("mirrored-spectrum-fixed-accent", polar(&arts.warm)) });
+
+    scenarios
+}
+
+/// Audio of a synthetic song just after a kick: a pitched-down kick over a
+/// bass line, chords and hi-hat noise, with beats every 375 ms in the
+/// loudness history.
+fn synthetic_audio() -> VisualizerFrame {
+    const POINTS: usize = 256;
+    const BANDS: usize = 48;
+    const HISTORY: usize = 120;
+    const SAMPLE_RATE: f32 = 48_000.0;
+
+    let tone = |frequency: f32, time: f32, phase: f32| (std::f32::consts::TAU * frequency * time + phase).sin();
+
+    // A fixed sequence in place of random noise keeps the images stable.
+    let noise = |index: usize| ((index as f32 * 12.9898).sin() * 43_758.547).fract();
+    let mut waveform: Vec<f32> = (0..POINTS)
+        .map(|index| {
+            let time = 4.0 * index as f32 / SAMPLE_RATE;
+            let kick = (-time * 18.0).exp() * tone(55.0 + 80.0 * (-time * 30.0).exp(), time, 0.0);
+
+            0.55 * kick
+                + 0.25 * tone(110.0, time, 0.0)
+                + 0.12 * tone(330.0, time, 1.0)
+                + 0.08 * tone(523.0, time, 0.0)
+                + 0.04 * noise(index)
+        })
+        .collect();
+    let peak = waveform.iter().fold(0.0f32, |peak, point| peak.max(point.abs()));
+    for point in &mut waveform {
+        *point *= 0.9 / peak;
+    }
+
+    // Bass heavy, tapering, with a bump in the mids and a little texture.
+    let levels = (0..BANDS)
+        .map(|band| {
+            let position = band as f32 / (BANDS - 1) as f32;
+            let level = 0.95 * (-position * 2.1).exp()
+                + 0.25 * (-(position - 0.45).powi(2) / 0.01).exp()
+                + 0.08 * (band as f32 * 1.7).sin().powi(2);
+
+            level.clamp(0.04, 1.0)
+        })
+        .collect();
+
+    let history = (0..HISTORY)
+        .map(|step| {
+            let beat = (step % 15) as f32 / 15.0;
+            0.25 + 0.6 * (-beat * 5.0).exp() + 0.1 * (step as f32 * 0.9).sin().powi(2)
+        })
+        .collect();
+
+    VisualizerFrame { waveform, levels, loudness: 0.7, history, history_phase: 0.4 }
 }
 
 fn render(fonts: &Fonts, layout: Layout, scenario: &Scenario, start: Instant) -> Result<Rendered, PreviewError> {
-    let style = Style { layout, hide_when_paused: scenario.hide_when_paused, ..Style::default() };
+    let style = Style {
+        layout,
+        hide_when_paused: scenario.hide_when_paused,
+        accent: scenario.visualizer.map_or(AccentColor::FromArtwork, |visualizer| visualizer.accent),
+        visualizer: scenario.visualizer.map(|visualizer| visualizer.style).unwrap_or_default(),
+        ..Style::default()
+    };
     let mut overlay = Overlay::new(fonts.clone(), style);
     for (offset, playback) in &scenario.updates {
         // New content is prepared over a few updates; finish it at this time.
@@ -200,7 +300,12 @@ fn render(fonts: &Fonts, layout: Layout, scenario: &Scenario, start: Instant) ->
 
     let now = start + scenario.draw_at;
     overlay.update(now, scenario.updates.last().map(|(_, playback)| playback));
-    let frame = overlay.render(now).ok_or(PreviewError::NoFrame { layout: layout.id(), state: scenario.name })?;
+    if scenario.visualizer.is_some() {
+        overlay.set_visualizer(Some(&synthetic_audio()));
+    }
+    let frame = overlay
+        .render(now)
+        .ok_or_else(|| PreviewError::NoFrame { layout: layout.id(), state: scenario.name.clone() })?;
 
     Ok(Rendered {
         file_name: format!("{}-{}.png", layout.id(), scenario.name),

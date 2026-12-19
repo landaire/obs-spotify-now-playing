@@ -3688,6 +3688,98 @@ cargo.rust_library(
 )
 
 cargo.http_archive(
+    name = "num-complex-0.4.6.crate",
+    sha256 = "73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495",
+    strip_prefix = "num-complex-0.4.6",
+    urls = ["https://static.crates.io/crates/num-complex/0.4.6/download"],
+    visibility = [],
+)
+
+cargo.rust_library(
+    name = "num-complex-0.4",
+    srcs = [":num-complex-0.4.6.crate"],
+    crate = "num_complex",
+    crate_root = "num-complex-0.4.6.crate/src/lib.rs",
+    edition = "2021",
+    env = {
+        "CARGO_BIN_NAME": "num_complex",
+        "CARGO_CRATE_NAME": "num_complex",
+        "CARGO_MANIFEST_DIR": "num-complex-0.4.6.crate",
+        "CARGO_PKG_AUTHORS": "The Rust Project Developers",
+        "CARGO_PKG_DESCRIPTION": "Complex numbers implementation for Rust",
+        "CARGO_PKG_HOMEPAGE": "https://github.com/rust-num/num-complex",
+        "CARGO_PKG_NAME": "num-complex",
+        "CARGO_PKG_README": "README.md",
+        "CARGO_PKG_REPOSITORY": "https://github.com/rust-num/num-complex",
+        "CARGO_PKG_RUST_VERSION": "1.60",
+        "CARGO_PKG_VERSION": "0.4.6",
+        "CARGO_PKG_VERSION_MAJOR": "0",
+        "CARGO_PKG_VERSION_MINOR": "4",
+        "CARGO_PKG_VERSION_PATCH": "6",
+        "CARGO_PKG_VERSION_PRE": "",
+    },
+    features = [
+        "default",
+        "std",
+    ],
+    platform = {
+        "linux-arm64": dict(),
+        "linux-x86_64": dict(),
+        "macos-arm64": dict(),
+        "macos-x86_64": dict(),
+        "windows-msvc": dict(),
+    },
+    visibility = [],
+    deps = [":num-traits-0.2"],
+)
+
+cargo.http_archive(
+    name = "num-integer-0.1.47.crate",
+    sha256 = "7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b",
+    strip_prefix = "num-integer-0.1.47",
+    urls = ["https://static.crates.io/crates/num-integer/0.1.47/download"],
+    visibility = [],
+)
+
+cargo.rust_library(
+    name = "num-integer-0.1",
+    srcs = [":num-integer-0.1.47.crate"],
+    crate = "num_integer",
+    crate_root = "num-integer-0.1.47.crate/src/lib.rs",
+    edition = "2018",
+    env = {
+        "CARGO_BIN_NAME": "num_integer",
+        "CARGO_CRATE_NAME": "num_integer",
+        "CARGO_MANIFEST_DIR": "num-integer-0.1.47.crate",
+        "CARGO_PKG_AUTHORS": "The Rust Project Developers",
+        "CARGO_PKG_DESCRIPTION": "Integer traits and functions",
+        "CARGO_PKG_HOMEPAGE": "https://github.com/rust-num/num-integer",
+        "CARGO_PKG_NAME": "num-integer",
+        "CARGO_PKG_README": "README.md",
+        "CARGO_PKG_REPOSITORY": "https://github.com/rust-num/num-integer",
+        "CARGO_PKG_RUST_VERSION": "1.31",
+        "CARGO_PKG_VERSION": "0.1.47",
+        "CARGO_PKG_VERSION_MAJOR": "0",
+        "CARGO_PKG_VERSION_MINOR": "1",
+        "CARGO_PKG_VERSION_PATCH": "47",
+        "CARGO_PKG_VERSION_PRE": "",
+    },
+    features = [
+        "default",
+        "std",
+    ],
+    platform = {
+        "linux-arm64": dict(),
+        "linux-x86_64": dict(),
+        "macos-arm64": dict(),
+        "macos-x86_64": dict(),
+        "windows-msvc": dict(),
+    },
+    visibility = [],
+    deps = [":num-traits-0.2"],
+)
+
+cargo.http_archive(
     name = "num-traits-0.2.19.crate",
     sha256 = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841",
     strip_prefix = "num-traits-0.2.19",
@@ -3721,6 +3813,7 @@ cargo.rust_library(
     },
     features = [
         "default",
+        "i128",
         "std",
     ],
     platform = {
@@ -3759,6 +3852,7 @@ cargo.rust_binary(
     },
     features = [
         "default",
+        "i128",
         "std",
     ],
     platform = {
@@ -3790,6 +3884,7 @@ buildscript_run(
     },
     features = [
         "default",
+        "i128",
         "std",
     ],
     platform = {
@@ -4426,6 +4521,48 @@ buildscript_run(
         "windows-msvc": dict(),
     },
     version = "0.3.0",
+)
+
+cargo.http_archive(
+    name = "primal-check-0.3.4.crate",
+    sha256 = "dc0d895b311e3af9902528fbb8f928688abbd95872819320517cc24ca6b2bd08",
+    strip_prefix = "primal-check-0.3.4",
+    urls = ["https://static.crates.io/crates/primal-check/0.3.4/download"],
+    visibility = [],
+)
+
+cargo.rust_library(
+    name = "primal-check-0.3",
+    srcs = [":primal-check-0.3.4.crate"],
+    crate = "primal_check",
+    crate_root = "primal-check-0.3.4.crate/src/lib.rs",
+    edition = "2018",
+    env = {
+        "CARGO_BIN_NAME": "primal_check",
+        "CARGO_CRATE_NAME": "primal_check",
+        "CARGO_MANIFEST_DIR": "primal-check-0.3.4.crate",
+        "CARGO_PKG_AUTHORS": "Huon Wilson <dbau.pp@gmail.com>",
+        "CARGO_PKG_DESCRIPTION": "Fast standalone primality testing.\n",
+        "CARGO_PKG_HOMEPAGE": "https://github.com/huonw/primal",
+        "CARGO_PKG_NAME": "primal-check",
+        "CARGO_PKG_README": "",
+        "CARGO_PKG_REPOSITORY": "https://github.com/huonw/primal",
+        "CARGO_PKG_RUST_VERSION": "",
+        "CARGO_PKG_VERSION": "0.3.4",
+        "CARGO_PKG_VERSION_MAJOR": "0",
+        "CARGO_PKG_VERSION_MINOR": "3",
+        "CARGO_PKG_VERSION_PATCH": "4",
+        "CARGO_PKG_VERSION_PRE": "",
+    },
+    platform = {
+        "linux-arm64": dict(),
+        "linux-x86_64": dict(),
+        "macos-arm64": dict(),
+        "macos-x86_64": dict(),
+        "windows-msvc": dict(),
+    },
+    visibility = [],
+    deps = [":num-integer-0.1"],
 )
 
 cargo.http_archive(
@@ -5074,6 +5211,67 @@ cargo.rust_library(
         "windows-msvc": dict(),
     },
     visibility = [],
+)
+
+alias(
+    name = "rustfft",
+    actual = ":rustfft-6",
+    visibility = ["PUBLIC"],
+)
+
+cargo.http_archive(
+    name = "rustfft-6.4.1.crate",
+    sha256 = "21db5f9893e91f41798c88680037dba611ca6674703c1a18601b01a72c8adb89",
+    strip_prefix = "rustfft-6.4.1",
+    urls = ["https://static.crates.io/crates/rustfft/6.4.1/download"],
+    visibility = [],
+)
+
+cargo.rust_library(
+    name = "rustfft-6",
+    srcs = [":rustfft-6.4.1.crate"],
+    crate = "rustfft",
+    crate_root = "rustfft-6.4.1.crate/src/lib.rs",
+    edition = "2021",
+    env = {
+        "CARGO_BIN_NAME": "rustfft",
+        "CARGO_CRATE_NAME": "rustfft",
+        "CARGO_MANIFEST_DIR": "rustfft-6.4.1.crate",
+        "CARGO_PKG_AUTHORS": "Allen Welkie <allen.welkie at gmail>:Elliott Mahler <join.together at gmail>",
+        "CARGO_PKG_DESCRIPTION": "High-performance FFT library written in pure Rust.",
+        "CARGO_PKG_HOMEPAGE": "",
+        "CARGO_PKG_NAME": "rustfft",
+        "CARGO_PKG_README": "README.md",
+        "CARGO_PKG_REPOSITORY": "https://github.com/ejmahler/RustFFT",
+        "CARGO_PKG_RUST_VERSION": "1.61",
+        "CARGO_PKG_VERSION": "6.4.1",
+        "CARGO_PKG_VERSION_MAJOR": "6",
+        "CARGO_PKG_VERSION_MINOR": "4",
+        "CARGO_PKG_VERSION_PATCH": "1",
+        "CARGO_PKG_VERSION_PRE": "",
+    },
+    features = [
+        "avx",
+        "default",
+        "neon",
+        "sse",
+    ],
+    platform = {
+        "linux-arm64": dict(),
+        "linux-x86_64": dict(),
+        "macos-arm64": dict(),
+        "macos-x86_64": dict(),
+        "windows-msvc": dict(),
+    },
+    visibility = [],
+    deps = [
+        ":num-complex-0.4",
+        ":num-integer-0.1",
+        ":num-traits-0.2",
+        ":primal-check-0.3",
+        ":strength_reduce-0.2",
+        ":transpose-0.2",
+    ],
 )
 
 cargo.http_archive(
@@ -6368,6 +6566,47 @@ cargo.rust_library(
 )
 
 cargo.http_archive(
+    name = "strength_reduce-0.2.4.crate",
+    sha256 = "fe895eb47f22e2ddd4dabc02bce419d2e643c8e3b585c78158b349195bc24d82",
+    strip_prefix = "strength_reduce-0.2.4",
+    urls = ["https://static.crates.io/crates/strength_reduce/0.2.4/download"],
+    visibility = [],
+)
+
+cargo.rust_library(
+    name = "strength_reduce-0.2",
+    srcs = [":strength_reduce-0.2.4.crate"],
+    crate = "strength_reduce",
+    crate_root = "strength_reduce-0.2.4.crate/src/lib.rs",
+    edition = "2015",
+    env = {
+        "CARGO_BIN_NAME": "strength_reduce",
+        "CARGO_CRATE_NAME": "strength_reduce",
+        "CARGO_MANIFEST_DIR": "strength_reduce-0.2.4.crate",
+        "CARGO_PKG_AUTHORS": "Elliott Mahler <join.together@gmail.com>",
+        "CARGO_PKG_DESCRIPTION": "Faster integer division and modulus operations",
+        "CARGO_PKG_HOMEPAGE": "",
+        "CARGO_PKG_NAME": "strength_reduce",
+        "CARGO_PKG_README": "README.md",
+        "CARGO_PKG_REPOSITORY": "http://github.com/ejmahler/strength_reduce",
+        "CARGO_PKG_RUST_VERSION": "",
+        "CARGO_PKG_VERSION": "0.2.4",
+        "CARGO_PKG_VERSION_MAJOR": "0",
+        "CARGO_PKG_VERSION_MINOR": "2",
+        "CARGO_PKG_VERSION_PATCH": "4",
+        "CARGO_PKG_VERSION_PRE": "",
+    },
+    platform = {
+        "linux-arm64": dict(),
+        "linux-x86_64": dict(),
+        "macos-arm64": dict(),
+        "macos-x86_64": dict(),
+        "windows-msvc": dict(),
+    },
+    visibility = [],
+)
+
+cargo.http_archive(
     name = "strict-num-0.1.1.crate",
     sha256 = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731",
     strip_prefix = "strict-num-0.1.1",
@@ -6989,6 +7228,51 @@ cargo.rust_library(
         "windows-msvc": dict(),
     },
     visibility = [],
+)
+
+cargo.http_archive(
+    name = "transpose-0.2.3.crate",
+    sha256 = "1ad61aed86bc3faea4300c7aee358b4c6d0c8d6ccc36524c96e4c92ccf26e77e",
+    strip_prefix = "transpose-0.2.3",
+    urls = ["https://static.crates.io/crates/transpose/0.2.3/download"],
+    visibility = [],
+)
+
+cargo.rust_library(
+    name = "transpose-0.2",
+    srcs = [":transpose-0.2.3.crate"],
+    crate = "transpose",
+    crate_root = "transpose-0.2.3.crate/src/lib.rs",
+    edition = "2015",
+    env = {
+        "CARGO_BIN_NAME": "transpose",
+        "CARGO_CRATE_NAME": "transpose",
+        "CARGO_MANIFEST_DIR": "transpose-0.2.3.crate",
+        "CARGO_PKG_AUTHORS": "Elliott Mahler <join.together@gmail.com>",
+        "CARGO_PKG_DESCRIPTION": "Utility for transposing multi-dimensional data",
+        "CARGO_PKG_HOMEPAGE": "",
+        "CARGO_PKG_NAME": "transpose",
+        "CARGO_PKG_README": "README.md",
+        "CARGO_PKG_REPOSITORY": "https://github.com/ejmahler/transpose",
+        "CARGO_PKG_RUST_VERSION": "",
+        "CARGO_PKG_VERSION": "0.2.3",
+        "CARGO_PKG_VERSION_MAJOR": "0",
+        "CARGO_PKG_VERSION_MINOR": "2",
+        "CARGO_PKG_VERSION_PATCH": "3",
+        "CARGO_PKG_VERSION_PRE": "",
+    },
+    platform = {
+        "linux-arm64": dict(),
+        "linux-x86_64": dict(),
+        "macos-arm64": dict(),
+        "macos-x86_64": dict(),
+        "windows-msvc": dict(),
+    },
+    visibility = [],
+    deps = [
+        ":num-integer-0.1",
+        ":strength_reduce-0.2",
+    ],
 )
 
 cargo.http_archive(

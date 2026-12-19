@@ -15,11 +15,17 @@ flowchart LR
     D --> E["Overlay (now-playing-card)"]
     E --> F["RGBA frame"]
     F --> G["OBS texture"]
+    H["OBS audio source"] --> I["capture callback"]
+    I --> J["SampleQueue"]
+    J --> K["Analyzer (audio-analysis)"]
+    K --> E
 ```
 
 - `crates/spotify-api` signs in with the authorization code flow with PKCE, which needs the client ID but no secret. `SignIn` listens on `127.0.0.1:8888` for the browser's callback. `SessionFile` keeps the session as JSON in OBS's plugin config folder, readable only by you, and the client stores every refreshed session there because Spotify rotates refresh tokens. It reads `GET /v1/me/player/currently-playing`. `poll::next_delay` picks the time to the next request: shorter while paused, so a resumed song shows quickly, and timed to the end of the playing track.
 - `crates/now-playing-card` draws the overlay on the CPU with [tiny-skia](https://github.com/linebender/tiny-skia) and [cosmic-text](https://github.com/pop-os/cosmic-text). `Artwork::decode` derives the palette from the album art. `Overlay` holds the animation state: fades on play, pause and stop, the crossfade between tracks, and scrolling titles. It takes the time from the caller, so tests drive it with synthetic instants. `render` returns nothing when the pixels would not change, so a steady overlay is redrawn only when the progress bar moves a pixel.
 - `crates/obs-spotify-now-playing` is the plugin. One polling thread serves every source in the process, and the Sign in button runs `SignIn` on another. Each source keeps an `Overlay`, uploads a new frame into a dynamic texture only when `render` returns one, and draws it with premultiplied alpha at the layout's size. The `sharpness` setting multiplies the texture size, not the source size.
+- `crates/audio-analysis` turns audio into what the visualizer draws: a waveform held still on zero crossings, frequency levels from an FFT, and a loudness history in fixed 25 ms steps. Levels and loudness follow an adaptive reference, so quiet OBS inputs fill the visualizer like loud ones, and audio below -70 dBFS counts as silence. Smoothing uses the caller's clock, so the look does not depend on the frame rate.
+- The plugin's `audio.rs` registers an OBS audio capture callback on the chosen source. The callback mixes the planar float audio to mono into a bounded `SampleQueue`, and the source drains it into its `Analyzer` once a frame. The tap holds only a weak reference, so deleting the audio source in OBS works, and it attaches again when a source with that name appears.
 - `crates/obs-sys` holds the bindgen output for libobs. `crates/obs-sys-generate` produces it.
 
 ## Licensing

@@ -11,6 +11,7 @@ repository.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+audio-analysis.workspace = true
 now-playing-card.workspace = true
 obs-sys.workspace = true
 spotify-api.workspace = true

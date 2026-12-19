@@ -67,6 +67,9 @@ The top of the properties shows whether the plugin is connected.
 | Layout | Card, Tile or Strip. |
 | Show album, Show progress | Hide the album line (Card only) or the progress bar. |
 | Fade out while paused | Fades the overlay out when you pause. When off, a paused song stays on screen, dimmed. |
+| Audio source | The OBS audio the visualizer follows, such as Desktop Audio or an application capture of Spotify. With a source set, the bars next to NOW PLAYING move with the music. |
+| Visualizer | Draws the music behind the text, and fills the Strip. Pick a waveform style such as Oscilloscope, or a levels style such as Spectrum bars. |
+| Visualizer colors | A gradient from the album art, your accent color, or white. |
 | Accent color | Take the accent from the album art, or pick a fixed color. |
 | Background opacity | How much of the scene shows through the background. |
 | Font | Inter is built in. You can pick any font installed on your computer. Songs in scripts the font lacks, such as Japanese, fall back to a system font. |
@@ -75,6 +78,8 @@ The top of the properties shows whether the plugin is connected.
 The overlay hides itself when nothing is playing.
 
 ![Playing, paused, fading, changing songs, a long title and a Japanese title](docs/images/states.png)
+
+![The six visualizer styles in the Strip, and two levels styles in the Card, captured from OBS](docs/images/visualizer.png)
 
 ## License
 

@@ -467,3 +467,69 @@ pub(crate) fn unpremultiply(pixels: &mut [u8]) {
         }
     }
 }
+
+/// Rectangle of whole device pixels, end exclusive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PixelRect {
+    pub left: usize,
+    pub top: usize,
+    pub right: usize,
+    pub bottom: usize,
+}
+
+/// Smallest rectangle holding every pixel of `pixmap` with nonzero alpha, or
+/// None when it is fully transparent.
+pub(crate) fn opaque_bounds(pixmap: &Pixmap) -> Option<PixelRect> {
+    let width = pixmap.width() as usize;
+    let mut bounds: Option<PixelRect> = None;
+    for (row, line) in pixmap.data().chunks_exact(width * 4).enumerate() {
+        let pixels = line.as_chunks::<4>().0;
+        let Some(first) = pixels.iter().position(|pixel| pixel[3] != 0) else {
+            continue;
+        };
+        let last = pixels.iter().rposition(|pixel| pixel[3] != 0).unwrap_or(first);
+
+        bounds = Some(match bounds {
+            None => PixelRect { left: first, top: row, right: last + 1, bottom: row + 1 },
+            Some(bounds) => PixelRect {
+                left: bounds.left.min(first),
+                top: bounds.top,
+                right: bounds.right.max(last + 1),
+                bottom: row + 1,
+            },
+        });
+    }
+
+    bounds
+}
+
+/// Draws premultiplied `source` source-over onto `target` within `bounds`.
+/// Both have the same size.
+pub(crate) fn draw_over(target: &mut Pixmap, source: &Pixmap, bounds: PixelRect) {
+    let stride = target.width() as usize * 4;
+    let target = target.data_mut();
+    let source = source.data();
+
+    for row in bounds.top..bounds.bottom {
+        let start = row * stride + bounds.left * 4;
+        let end = row * stride + bounds.right * 4;
+        let target_row = target[start..end].as_chunks_mut::<4>().0;
+        let source_row = source[start..end].as_chunks::<4>().0;
+
+        for (target, source) in target_row.iter_mut().zip(source_row) {
+            let inverse = 255 - u32::from(source[3]);
+            if inverse == 255 {
+                continue;
+            }
+            if inverse == 0 {
+                *target = *source;
+                continue;
+            }
+
+            for channel in 0..4 {
+                let blended = u32::from(source[channel]) + (u32::from(target[channel]) * inverse + 127) / 255;
+                target[channel] = blended.min(255) as u8;
+            }
+        }
+    }
+}

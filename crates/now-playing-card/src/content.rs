@@ -21,11 +21,13 @@ use crate::paint;
 use crate::paint::Area;
 use crate::paint::ArtTone;
 use crate::paint::Glow;
+use crate::paint::PixelRect;
 use crate::palette::CARD_BASE;
 use crate::palette::Palette;
 use crate::style::AccentColor;
 use crate::style::Layout;
 use crate::style::Style;
+use crate::style::VisualizerMode;
 use crate::text::Clip;
 use crate::text::RichLine;
 use crate::text::ShapedText;
@@ -35,6 +37,11 @@ use crate::text::TextStyle;
 use crate::track::ProgressClock;
 use crate::track::Track;
 use crate::track::format_clock;
+use crate::visualizer;
+use crate::visualizer::EQUALIZER_HEIGHT;
+use crate::visualizer::Plan;
+use crate::visualizer::Signal;
+use crate::visualizer::VisualizerPaint;
 
 const INK: Rgb = Rgb::new(244, 241, 238);
 const WHITE: Rgb = Rgb::new(255, 255, 255);
@@ -156,8 +163,18 @@ pub(crate) struct Content {
     text: ContentText,
 
     /// Background, art and text that do not move, per look.
-    layers: [Option<Pixmap>; 2],
+    layers: [Option<Layers>; 2],
     strip_mask: Option<Mask>,
+}
+
+/// The cached static parts of one look.
+enum Layers {
+    /// Background, art and text in one image.
+    Flat(Pixmap),
+
+    /// Background and art, and separately the text that goes over the
+    /// visualizer.
+    Split { background: Pixmap, text: Pixmap, text_bounds: Option<PixelRect> },
 }
 
 /// What one draw call draws with and into.
@@ -165,6 +182,9 @@ pub(crate) struct Canvas<'a> {
     pub engine: &'a mut TextEngine,
     pub times: &'a TimeGlyphs,
     pub target: &'a mut Pixmap,
+
+    /// Audio for the visualizer, None without an audio source.
+    pub audio: Option<&'a Signal>,
 }
 
 struct ContentText {
@@ -338,16 +358,41 @@ impl Content {
     /// Draws this content in `look` at `now` into the canvas target,
     /// replacing its pixels.
     pub fn draw(&mut self, canvas: &mut Canvas<'_>, look: Look, now: Instant) {
+        /// Label bar heights as fractions of `EQUALIZER_HEIGHT`: without audio
+        /// while playing, and while paused.
+        const EQUALIZER_REST: [f32; 4] = [0.6, 1.0, 0.4, 0.75];
+        const EQUALIZER_PAUSED: f32 = 0.25;
+
         let index = look.index();
-        let layer = match self.layers[index].take() {
-            Some(layer) => layer,
+        let layers = match self.layers[index].take() {
+            Some(layers) => layers,
             None => {
                 self.scale_art();
                 self.build_layer(canvas.engine, look)
             }
         };
-        canvas.target.data_mut().copy_from_slice(layer.data());
-        self.layers[index] = Some(layer);
+        let theme = self.theme(look);
+        match &layers {
+            Layers::Flat(layer) => canvas.target.data_mut().copy_from_slice(layer.data()),
+            Layers::Split { background, text, text_bounds } => {
+                canvas.target.data_mut().copy_from_slice(background.data());
+                if let Some(signal) = canvas.audio {
+                    self.draw_visualizer(canvas.target, signal, &theme, look);
+                }
+                if let Some(bounds) = *text_bounds {
+                    paint::draw_over(canvas.target, text, bounds);
+                }
+            }
+        }
+        self.layers[index] = Some(layers);
+
+        if let Some(label) = self.geometry.label {
+            let heights = match look {
+                Look::Playing => canvas.audio.and_then(|signal| signal.equalizer).unwrap_or(EQUALIZER_REST),
+                Look::Paused => [EQUALIZER_PAUSED; 4],
+            };
+            draw_equalizer(canvas.target, label, self.style.scale.factor(), theme.label, heights);
+        }
 
         let state = self.dynamic_state(canvas.times, now);
         if self.title_overflows() {
@@ -358,9 +403,29 @@ impl Content {
         if let (Some(progress), Some(elapsed)) = (state.progress, self.clock.at(now))
             && let Some(bar) = self.progress_bar(canvas.times, elapsed)
         {
-            let theme = self.theme(look);
             self.draw_progress(canvas, &theme, bar, progress, elapsed);
         }
+    }
+
+    fn draw_visualizer(&self, target: &mut Pixmap, signal: &Signal, theme: &Theme, look: Look) {
+        /// Opacity of the visualizer in the paused look.
+        const PAUSED_OPACITY: f32 = 0.6;
+
+        let opacity = match look {
+            Look::Playing => 1.0,
+            Look::Paused => PAUSED_OPACITY,
+        };
+        let paint = VisualizerPaint {
+            mode: self.style.visualizer.mode,
+            colors: self.style.visualizer.colors,
+            start: theme.accent,
+            end: theme.accent_end,
+            opacity,
+            scale: self.style.scale.factor(),
+            layout: self.style.layout,
+        };
+
+        visualizer::draw(target, self.geometry.visualizer, signal, &paint);
     }
 
     fn theme(&self, look: Look) -> Theme {
@@ -389,46 +454,56 @@ impl Content {
         }
     }
 
-    fn build_layer(&self, engine: &mut TextEngine, look: Look) -> Pixmap {
-        let geometry = &self.geometry;
-        let scale = self.style.scale.factor();
+    fn build_layer(&self, engine: &mut TextEngine, look: Look) -> Layers {
         let theme = self.theme(look);
-        let mut layer = paint::blank_pixmap(self.style.layout.logical_size().to_pixels(self.style.scale));
+        let size = self.style.layout.logical_size().to_pixels(self.style.scale);
+        let mut background = paint::blank_pixmap(size);
 
-        self.draw_background(&mut layer, &theme);
-        self.draw_art(&mut layer, &theme, look);
+        self.draw_background(&mut background, &theme);
+        self.draw_art(&mut background, &theme, look);
+
+        if self.style.visualizer.mode == VisualizerMode::Off {
+            self.draw_static_text(engine, &mut background, &theme, look);
+            return Layers::Flat(background);
+        }
+
+        let mut text = paint::blank_pixmap(size);
+        self.draw_static_text(engine, &mut text, &theme, look);
+        let text_bounds = paint::opaque_bounds(&text);
+
+        Layers::Split { background, text, text_bounds }
+    }
+
+    fn draw_static_text(&self, engine: &mut TextEngine, target: &mut Pixmap, theme: &Theme, look: Look) {
+        let geometry = &self.geometry;
 
         if let Some(label) = geometry.label {
-            draw_equalizer(&mut layer, label, scale, theme.label, look);
-
             let text = match look {
                 Look::Playing => &self.text.label_playing,
                 Look::Paused => &self.text.label_paused,
             };
             let origin = TextOrigin { x: label.text_x, baseline: label.baseline };
-            text.draw(engine, &mut layer, origin, TextPaint { color: theme.label, alpha: 1.0 });
+            text.draw(engine, target, origin, TextPaint { color: theme.label, alpha: 1.0 });
         }
 
         if !self.title_overflows() {
             let title = geometry.title;
             let origin = TextOrigin { x: title.left, baseline: title.baseline };
-            self.text.title.draw_clipped(engine, &mut layer, origin, 1.0, &title.clip(None));
+            self.text.title.draw_clipped(engine, target, origin, 1.0, &title.clip(None));
         }
 
         if let (Some(artist), Some(line)) = (&self.text.artist, geometry.artist) {
             let origin = TextOrigin { x: line.left, baseline: line.baseline };
             let fade = (artist.width > line.width()).then_some(FadeEdges::Right);
             let paint = TextPaint { color: INK, alpha: 0.8 };
-            artist.draw_clipped(engine, &mut layer, origin, paint, Some(&line.clip(fade)));
+            artist.draw_clipped(engine, target, origin, paint, Some(&line.clip(fade)));
         }
 
         if let (Some(album), Some(line)) = (&self.text.album, geometry.album) {
             let origin = TextOrigin { x: line.left, baseline: line.baseline };
             let fade = (album.width > line.width()).then_some(FadeEdges::Right);
-            album.draw_clipped(engine, &mut layer, origin, 1.0, &line.clip(fade));
+            album.draw_clipped(engine, target, origin, 1.0, &line.clip(fade));
         }
-
-        layer
     }
 
     fn draw_background(&self, target: &mut Pixmap, theme: &Theme) {
@@ -520,7 +595,7 @@ impl Content {
         progress: ProgressState,
         elapsed: Duration,
     ) {
-        let Canvas { engine, times, target } = canvas;
+        let Canvas { engine, times, target, .. } = canvas;
         let scale = self.style.scale.factor();
         let elapsed = format_clock(elapsed);
         let fill_width = progress.fill_pixels as f32;
@@ -676,16 +751,11 @@ fn rounded_rect(area: Area, radius: f32) -> Option<Path> {
     paint::rounded_rect(area, radius)
 }
 
-/// Four level bars before the label. Static heights while playing, flat when
-/// paused.
-fn draw_equalizer(target: &mut Pixmap, label: LabelGeometry, scale: f32, color: Rgb, look: Look) {
-    const HEIGHTS: [f32; 4] = [0.6, 1.0, 0.4, 0.75];
-    const PAUSED_HEIGHT: f32 = 0.25;
-    const FULL_HEIGHT: f32 = 11.0;
-
-    for (index, fraction) in HEIGHTS.into_iter().enumerate() {
-        let fraction = if look == Look::Paused { PAUSED_HEIGHT } else { fraction };
-        let height = FULL_HEIGHT * fraction * scale;
+/// Four level bars before the label, `heights` as fractions of the full
+/// height.
+fn draw_equalizer(target: &mut Pixmap, label: LabelGeometry, scale: f32, color: Rgb, heights: [f32; 4]) {
+    for (index, fraction) in heights.into_iter().enumerate() {
+        let height = EQUALIZER_HEIGHT * fraction * scale;
         let area = Area {
             x: label.equalizer_x + index as f32 * 5.0 * scale,
             y: label.equalizer_bottom - height,
@@ -843,12 +913,16 @@ struct Geometry {
     album: Option<LineBox>,
     progress: ProgressGeometry,
     glows: [GlowSpec; 2],
+
+    /// Where the visualizer draws, behind the text.
+    visualizer: Area,
 }
 
 impl Geometry {
     /// `strip_time_width` is the widest time text of the strip, in device
     /// pixels.
     fn new(style: &Style, strip_time_width: f32) -> Geometry {
+        let visualizer_height = Plan::new(style.layout).height;
         let s = style.scale.factor();
         let size = style.layout.logical_size();
         let width = size.width as f32;
@@ -884,6 +958,8 @@ impl Geometry {
                 album: style.show_album.then(|| line(180.0, 624.0, 132.0)),
                 progress: ProgressGeometry::Row { left: 180.0 * s, right: 624.0 * s, center_y: 149.2 * s },
                 glows: [glow(0.0, 88.0, 360.0, 220.0, 0.38), glow(640.0, 176.0, 300.0, 200.0, 0.28)],
+                // Between the label row and the progress row.
+                visualizer: area(180.0, 40.0, 444.0, visualizer_height),
             },
             Layout::Tile => Geometry {
                 bounds,
@@ -896,6 +972,7 @@ impl Geometry {
                 album: None,
                 progress: ProgressGeometry::Row { left: 16.0 * s, right: 284.0 * s, center_y: 393.2 * s },
                 glows: [glow(150.0, 0.0, 300.0, 260.0, 0.42), glow(300.0, 420.0, 260.0, 220.0, 0.28)],
+                visualizer: area(16.0, 322.0, 268.0, visualizer_height),
             },
             Layout::Strip => {
                 let time_right = 738.0;
@@ -913,6 +990,7 @@ impl Geometry {
                     album: None,
                     progress: ProgressGeometry::Strip { time_right: time_right * s, time_baseline: 37.6 * s },
                     glows: [glow(0.0, 32.0, 480.0, 160.0, 0.38), glow(760.0, 64.0, 260.0, 90.0, 0.28)],
+                    visualizer: area(66.0, 32.0 - visualizer_height / 2.0, line_right - 66.0, visualizer_height),
                 }
             }
         }

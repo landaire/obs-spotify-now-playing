@@ -13,13 +13,14 @@ use crate::content::Look;
 use crate::content::Preparation;
 use crate::content::TimeGlyphs;
 use crate::fonts::Fonts;
-use crate::fonts::TextEngine;
 use crate::paint;
 use crate::style::LogicalSize;
 use crate::style::PixelSize;
 use crate::style::Style;
 use crate::track::Playback;
 use crate::track::ProgressClock;
+use crate::visualizer::Signal;
+use crate::visualizer::VisualizerFrame;
 
 const SHOW_FADE: Duration = Duration::from_millis(400);
 const LOOK_FADE: Duration = Duration::from_millis(250);
@@ -54,6 +55,14 @@ pub struct Overlay {
     track_scratch: Pixmap,
     look_scratch: Pixmap,
     last_frame: Option<FrameKey>,
+
+    /// Visualizer input of the last `set_visualizer`, valid while
+    /// `audio_generation` is Some. The generation changes whenever the
+    /// signal does.
+    audio: Signal,
+    audio_scratch: Signal,
+    audio_generation: Option<u64>,
+    audio_updates: u64,
 }
 
 /// A frame of premultiplied RGBA8, rows top to bottom, stride `width * 4`.
@@ -93,6 +102,10 @@ impl Overlay {
             track_scratch: paint::blank_pixmap(size),
             look_scratch: paint::blank_pixmap(size),
             last_frame: None,
+            audio: Signal::default(),
+            audio_scratch: Signal::default(),
+            audio_generation: None,
+            audio_updates: 0,
         }
     }
 
@@ -122,7 +135,27 @@ impl Overlay {
         self.track_scratch = paint::blank_pixmap(size);
         self.look_scratch = paint::blank_pixmap(size);
         self.last_frame = None;
+        // The signal was resampled for the old style.
+        self.audio_generation = None;
         self.style = style;
+    }
+
+    /// Takes the latest audio, or None when no audio source is set. Call
+    /// every frame before `render`. Copies into reused buffers.
+    pub fn set_visualizer(&mut self, frame: Option<&VisualizerFrame>) {
+        let Some(frame) = frame else {
+            self.audio_generation = None;
+            return;
+        };
+
+        self.audio_scratch.update(&self.style, frame);
+        if self.audio_generation.is_some() && self.audio_scratch == self.audio {
+            return;
+        }
+
+        std::mem::swap(&mut self.audio, &mut self.audio_scratch);
+        self.audio_updates += 1;
+        self.audio_generation = Some(self.audio_updates);
     }
 
     /// Takes the latest playback, or None when nothing plays. Call every
@@ -283,6 +316,7 @@ impl Overlay {
             crossfade: previous.map(|(crossfade, _)| crossfade),
             current: ContentFrame { id: current.id, state: current.dynamic_state(&self.times, now) },
             previous: previous.map(|(_, frame)| frame),
+            audio: self.audio_generation,
         }
     }
 
@@ -293,12 +327,14 @@ impl Overlay {
         let Some(current) = &mut self.current else {
             return false;
         };
+        let audio = self.audio_generation.map(|_| &self.audio);
 
-        draw_looks(current, &mut engine, &self.times, &mut self.frame, &mut self.look_scratch, look, now);
+        let mut canvas = Canvas { engine: &mut engine, times: &self.times, target: &mut self.frame, audio };
+        draw_looks(current, &mut canvas, &mut self.look_scratch, look, now);
 
         if let (Some(crossfade), Some(previous)) = (crossfade, &mut self.previous) {
-            let content = &mut previous.content;
-            draw_looks(content, &mut engine, &self.times, &mut self.track_scratch, &mut self.look_scratch, look, now);
+            let mut canvas = Canvas { engine: &mut engine, times: &self.times, target: &mut self.track_scratch, audio };
+            draw_looks(&mut previous.content, &mut canvas, &mut self.look_scratch, look, now);
             paint::mix_into(self.frame.data_mut(), self.track_scratch.data(), u8::MAX - crossfade);
         }
 
@@ -362,7 +398,16 @@ enum Arrival {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FrameKey {
     Blank,
-    Drawn { opacity: u8, look: u8, crossfade: Option<u8>, current: ContentFrame, previous: Option<ContentFrame> },
+    Drawn {
+        opacity: u8,
+        look: u8,
+        crossfade: Option<u8>,
+        current: ContentFrame,
+        previous: Option<ContentFrame>,
+
+        /// Generation of the visualizer signal, None without audio.
+        audio: Option<u64>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -424,22 +469,16 @@ fn quantize(value: f32) -> u8 {
 }
 
 /// Draws `content` with the playing and paused looks mixed by `look`/255.
-fn draw_looks(
-    content: &mut Content,
-    engine: &mut TextEngine,
-    times: &TimeGlyphs,
-    target: &mut Pixmap,
-    scratch: &mut Pixmap,
-    look: u8,
-    now: Instant,
-) {
+fn draw_looks(content: &mut Content, canvas: &mut Canvas<'_>, scratch: &mut Pixmap, look: u8, now: Instant) {
     match look {
-        0 => content.draw(&mut Canvas { engine, times, target }, Look::Playing, now),
-        u8::MAX => content.draw(&mut Canvas { engine, times, target }, Look::Paused, now),
+        0 => content.draw(canvas, Look::Playing, now),
+        u8::MAX => content.draw(canvas, Look::Paused, now),
         _ => {
-            content.draw(&mut Canvas { engine, times, target }, Look::Playing, now);
-            content.draw(&mut Canvas { engine, times, target: scratch }, Look::Paused, now);
-            paint::mix_into(target.data_mut(), scratch.data(), look);
+            content.draw(canvas, Look::Playing, now);
+            let mut paused =
+                Canvas { engine: &mut *canvas.engine, times: canvas.times, target: scratch, audio: canvas.audio };
+            content.draw(&mut paused, Look::Paused, now);
+            paint::mix_into(canvas.target.data_mut(), scratch.data(), look);
         }
     }
 }
@@ -448,6 +487,9 @@ fn draw_looks(
 mod tests {
     use super::*;
     use crate::sample_art::SampleArt;
+    use crate::style::Layout;
+    use crate::style::VisualizerMode;
+    use crate::style::VisualizerStyle;
     use crate::track::Track;
     use crate::track::TrackId;
 
@@ -702,5 +744,104 @@ mod tests {
         overlay.update(later, Some(&playback(&second, true, later)));
         assert!(overlay.current.as_ref().is_some_and(|content| Arc::ptr_eq(&content.track, &second)));
         assert!(overlay.previous.is_some());
+    }
+
+    fn audio(level: f32) -> VisualizerFrame {
+        VisualizerFrame {
+            waveform: (0..256).map(|index| level * (index as f32 / 8.0).sin()).collect(),
+            levels: vec![level; 48],
+            loudness: level,
+            history: vec![level; 120],
+            history_phase: 0.0,
+        }
+    }
+
+    #[test]
+    fn audio_changes_redraw_and_steady_audio_does_not() {
+        let start = Instant::now();
+        let track = track("a", "Polar Drift");
+        let modes = VisualizerMode::ALL.into_iter().filter(|mode| *mode != VisualizerMode::Off);
+        for (mode, layout) in modes.flat_map(|mode| Layout::ALL.map(|layout| (mode, layout))) {
+            let visualizer = VisualizerStyle { mode, ..VisualizerStyle::default() };
+            let mut overlay = overlay(Style { layout, visualizer, ..Style::default() });
+            show(&mut overlay, start, &playback(&track, true, start));
+
+            let settled = start + ms(500);
+            overlay.set_visualizer(Some(&audio(0.2)));
+            assert!(overlay.render(settled).is_some());
+            overlay.set_visualizer(Some(&audio(0.2)));
+            assert!(overlay.render(settled).is_none(), "{mode:?} {layout:?}");
+
+            overlay.set_visualizer(Some(&audio(0.7)));
+            assert!(overlay.render(settled).is_some(), "{mode:?} {layout:?}");
+
+            // Silence: the analysis settles on zeros, which draw once.
+            overlay.set_visualizer(Some(&audio(0.0)));
+            assert!(overlay.render(settled).is_some(), "{mode:?} {layout:?}");
+            overlay.set_visualizer(Some(&audio(0.0)));
+            assert!(overlay.render(settled).is_none(), "{mode:?} {layout:?}");
+        }
+    }
+
+    #[test]
+    fn removing_audio_returns_to_static_label_bars() {
+        let start = Instant::now();
+        let track = track("a", "Polar Drift");
+        let mut overlay = overlay(Style::default());
+        show(&mut overlay, start, &playback(&track, true, start));
+
+        let settled = start + ms(500);
+        let without_audio = overlay.render(settled).map(|frame| frame.pixels.to_vec());
+        assert!(without_audio.is_some());
+
+        // The label bars follow the audio even with the visualizer off.
+        overlay.set_visualizer(Some(&audio(0.9)));
+        let with_audio = overlay.render(settled).map(|frame| frame.pixels.to_vec());
+        assert!(with_audio.is_some());
+        assert_ne!(with_audio, without_audio);
+
+        overlay.set_visualizer(None);
+        let restored = overlay.render(settled).map(|frame| frame.pixels.to_vec());
+        assert_eq!(restored, without_audio);
+        assert!(overlay.render(settled).is_none());
+    }
+
+    #[test]
+    fn audio_without_visible_effect_does_not_redraw() {
+        let start = Instant::now();
+        let track = track("a", "Polar Drift");
+        let mut overlay = overlay(Style { layout: Layout::Strip, ..Style::default() });
+        show(&mut overlay, start, &playback(&track, true, start));
+
+        let settled = start + ms(500);
+        overlay.set_visualizer(Some(&audio(0.2)));
+        assert!(overlay.render(settled).is_some());
+        overlay.set_visualizer(Some(&audio(0.9)));
+        assert!(overlay.render(settled).is_none());
+    }
+
+    #[test]
+    fn scrolling_loudness_redraws_per_device_pixel_of_phase() {
+        let start = Instant::now();
+        let track = track("a", "Polar Drift");
+        let visualizer = VisualizerStyle { mode: VisualizerMode::ScrollingLoudness, ..VisualizerStyle::default() };
+        let mut overlay = overlay(Style { layout: Layout::Strip, visualizer, ..Style::default() });
+        show(&mut overlay, start, &playback(&track, true, start));
+        let settled = start + ms(500);
+        let at_phase = |phase: f32, level: f32| VisualizerFrame { history_phase: phase, ..audio(level) };
+
+        // The Strip at scale 2 has at most 12 device pixels per step.
+        overlay.set_visualizer(Some(&at_phase(0.0, 0.5)));
+        assert!(overlay.render(settled).is_some());
+        overlay.set_visualizer(Some(&at_phase(0.05, 0.5)));
+        assert!(overlay.render(settled).is_none());
+        overlay.set_visualizer(Some(&at_phase(0.5, 0.5)));
+        assert!(overlay.render(settled).is_some());
+
+        // Silent history holds still.
+        overlay.set_visualizer(Some(&at_phase(0.1, 0.0)));
+        assert!(overlay.render(settled).is_some());
+        overlay.set_visualizer(Some(&at_phase(0.7, 0.0)));
+        assert!(overlay.render(settled).is_none());
     }
 }

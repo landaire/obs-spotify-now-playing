@@ -12,11 +12,15 @@ use now_playing_card::Opacity;
 use now_playing_card::RenderScale;
 use now_playing_card::Rgb;
 use now_playing_card::Style;
+use now_playing_card::VisualizerColors;
+use now_playing_card::VisualizerMode;
+use now_playing_card::VisualizerStyle;
 use obs_sys::obs_data_t;
 use obs_sys::obs_properties_t;
 use obs_sys::obs_property_t;
 use spotify_api::ClientId;
 
+use crate::audio;
 use crate::feed::FeedStatus;
 use crate::module;
 
@@ -34,6 +38,9 @@ const NOTICE_KEY: &CStr = c"notice";
 const CLIENT_ID_KEY: &CStr = c"client_id";
 const SIGN_IN_KEY: &CStr = c"sign_in";
 const SIGN_OUT_KEY: &CStr = c"sign_out";
+const AUDIO_SOURCE_KEY: &CStr = c"audio_source";
+const VISUALIZER_KEY: &CStr = c"visualizer";
+const VISUALIZER_COLORS_KEY: &CStr = c"visualizer_colors";
 
 const ACCENT_FROM_ARTWORK: &CStr = c"artwork";
 const ACCENT_FIXED: &CStr = c"fixed";
@@ -48,6 +55,18 @@ const DEFAULT_FIXED_ACCENT: Rgb = Rgb { r: 0xff, g: 0x9a, b: 0x6b };
 pub(crate) unsafe fn client_id(settings: *mut obs_data_t) -> Option<ClientId> {
     // SAFETY: forwarded.
     ClientId::parse(&unsafe { data_string(settings, CLIENT_ID_KEY) })
+}
+
+/// The name of the OBS source whose audio drives the visualizer, if one is
+/// chosen.
+///
+/// # Safety
+/// `settings` is a live obs_data.
+pub(crate) unsafe fn audio_source(settings: *mut obs_data_t) -> Option<String> {
+    // SAFETY: forwarded.
+    let name = unsafe { data_string(settings, AUDIO_SOURCE_KEY) };
+
+    (!name.is_empty()).then_some(name)
 }
 
 /// # Safety
@@ -72,6 +91,11 @@ pub(crate) unsafe fn set_defaults(settings: *mut obs_data_t) {
         );
         obs_sys::obs_data_set_default_string(settings, FONT_FAMILY_KEY.as_ptr(), c"".as_ptr());
         obs_sys::obs_data_set_default_int(settings, SHARPNESS_KEY.as_ptr(), i64::from(style.scale.get()));
+        obs_sys::obs_data_set_default_string(settings, AUDIO_SOURCE_KEY.as_ptr(), c"".as_ptr());
+        let mode = c_string(style.visualizer.mode.id());
+        obs_sys::obs_data_set_default_string(settings, VISUALIZER_KEY.as_ptr(), mode.as_ptr());
+        let colors = c_string(style.visualizer.colors.id());
+        obs_sys::obs_data_set_default_string(settings, VISUALIZER_COLORS_KEY.as_ptr(), colors.as_ptr());
     }
 }
 
@@ -114,6 +138,21 @@ pub(crate) unsafe fn style(settings: *mut obs_data_t) -> Style {
             defaults.scale
         });
 
+        let mode_id = data_string(settings, VISUALIZER_KEY);
+        let mode = VisualizerMode::from_id(&mode_id).unwrap_or_else(|| {
+            // Settings saved by a newer version of the plugin.
+            module::log_warning(&format!("unknown visualizer \"{mode_id}\"; turning it off"));
+            defaults.visualizer.mode
+        });
+        let colors_id = data_string(settings, VISUALIZER_COLORS_KEY);
+        let colors = VisualizerColors::from_id(&colors_id).unwrap_or_else(|| {
+            module::log_warning(&format!(
+                "unknown visualizer colors \"{colors_id}\"; using {}",
+                defaults.visualizer.colors.label()
+            ));
+            defaults.visualizer.colors
+        });
+
         Style {
             layout,
             show_album: obs_sys::obs_data_get_bool(settings, SHOW_ALBUM_KEY.as_ptr()),
@@ -123,6 +162,7 @@ pub(crate) unsafe fn style(settings: *mut obs_data_t) -> Style {
             background_opacity,
             font_family,
             scale,
+            visualizer: VisualizerStyle { mode, colors },
         }
     }
 }
@@ -226,6 +266,50 @@ pub(crate) fn properties(
             c"Fades the overlay out when playback pauses and back in when it resumes. When off, a paused track stays on screen, dimmed.".as_ptr(),
         );
 
+        let audio_sources = obs_sys::obs_properties_add_list(
+            properties,
+            AUDIO_SOURCE_KEY.as_ptr(),
+            c"Audio source".as_ptr(),
+            obs_sys::obs_combo_type::OBS_COMBO_TYPE_LIST,
+            obs_sys::obs_combo_format::OBS_COMBO_FORMAT_STRING,
+        );
+        obs_sys::obs_property_set_long_description(
+            audio_sources,
+            c"The audio the visualizer and the bars next to NOW PLAYING follow, such as Desktop Audio or an application capture of Spotify.".as_ptr(),
+        );
+        obs_sys::obs_property_list_add_string(audio_sources, c"None".as_ptr(), c"".as_ptr());
+        for name in audio::audio_source_names() {
+            let name = c_string(&name);
+            obs_sys::obs_property_list_add_string(audio_sources, name.as_ptr(), name.as_ptr());
+        }
+
+        let modes = obs_sys::obs_properties_add_list(
+            properties,
+            VISUALIZER_KEY.as_ptr(),
+            c"Visualizer".as_ptr(),
+            obs_sys::obs_combo_type::OBS_COMBO_TYPE_LIST,
+            obs_sys::obs_combo_format::OBS_COMBO_FORMAT_STRING,
+        );
+        for mode in VisualizerMode::ALL {
+            let label = c_string(mode.label());
+            let id = c_string(mode.id());
+            obs_sys::obs_property_list_add_string(modes, label.as_ptr(), id.as_ptr());
+        }
+        obs_sys::obs_property_set_modified_callback(modes, Some(visualizer_modified));
+
+        let colors = obs_sys::obs_properties_add_list(
+            properties,
+            VISUALIZER_COLORS_KEY.as_ptr(),
+            c"Visualizer colors".as_ptr(),
+            obs_sys::obs_combo_type::OBS_COMBO_TYPE_LIST,
+            obs_sys::obs_combo_format::OBS_COMBO_FORMAT_STRING,
+        );
+        for color in VisualizerColors::ALL {
+            let label = c_string(color.label());
+            let id = c_string(color.id());
+            obs_sys::obs_property_list_add_string(colors, label.as_ptr(), id.as_ptr());
+        }
+
         let accent_modes = obs_sys::obs_properties_add_list(
             properties,
             ACCENT_MODE_KEY.as_ptr(),
@@ -278,6 +362,25 @@ pub(crate) fn properties(
 
         properties
     }
+}
+
+/// Shows the visualizer colors only while a visualizer is on.
+unsafe extern "C" fn visualizer_modified(
+    properties: *mut obs_properties_t,
+    _property: *mut obs_property_t,
+    settings: *mut obs_data_t,
+) -> bool {
+    // SAFETY: libobs passes live properties and settings; the keys are
+    // NUL-terminated.
+    unsafe {
+        let mode = VisualizerMode::from_id(&data_string(settings, VISUALIZER_KEY));
+        let colors = obs_sys::obs_properties_get(properties, VISUALIZER_COLORS_KEY.as_ptr());
+        if !colors.is_null() {
+            obs_sys::obs_property_set_visible(colors, mode.is_some_and(|mode| mode != VisualizerMode::Off));
+        }
+    }
+
+    true
 }
 
 /// Shows the fixed accent color only while it is in use.

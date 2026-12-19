@@ -106,6 +106,127 @@ pub enum AccentColor {
     Fixed(Rgb),
 }
 
+/// What the visualizer behind the text shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum VisualizerMode {
+    Off,
+
+    /// The waveform as one glowing line.
+    Oscilloscope,
+
+    /// The waveform's amplitude, filled and mirrored around the center line.
+    MirroredWaveform,
+
+    /// Loudness over the last seconds, scrolling right to left.
+    ScrollingLoudness,
+
+    /// Frequency bands as bars rising from the bottom, bass on the left.
+    SpectrumBars,
+
+    /// Frequency bands as bars mirrored around the center line.
+    MirroredSpectrum,
+
+    /// Frequency bands as columns of cells, unlit cells faint.
+    LedMeter,
+}
+
+impl VisualizerMode {
+    pub const ALL: [VisualizerMode; 7] = [
+        VisualizerMode::Off,
+        VisualizerMode::Oscilloscope,
+        VisualizerMode::MirroredWaveform,
+        VisualizerMode::ScrollingLoudness,
+        VisualizerMode::SpectrumBars,
+        VisualizerMode::MirroredSpectrum,
+        VisualizerMode::LedMeter,
+    ];
+
+    /// Stable identifier stored in OBS settings.
+    pub fn id(self) -> &'static str {
+        match self {
+            VisualizerMode::Off => "off",
+            VisualizerMode::Oscilloscope => "oscilloscope",
+            VisualizerMode::MirroredWaveform => "mirrored-waveform",
+            VisualizerMode::ScrollingLoudness => "scrolling-loudness",
+            VisualizerMode::SpectrumBars => "spectrum-bars",
+            VisualizerMode::MirroredSpectrum => "mirrored-spectrum",
+            VisualizerMode::LedMeter => "led-meter",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<VisualizerMode> {
+        VisualizerMode::ALL.into_iter().find(|mode| mode.id() == id)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            VisualizerMode::Off => "Off",
+            VisualizerMode::Oscilloscope => "Oscilloscope",
+            VisualizerMode::MirroredWaveform => "Mirrored waveform",
+            VisualizerMode::ScrollingLoudness => "Scrolling loudness",
+            VisualizerMode::SpectrumBars => "Spectrum bars",
+            VisualizerMode::MirroredSpectrum => "Mirrored spectrum",
+            VisualizerMode::LedMeter => "LED meter",
+        }
+    }
+}
+
+/// Coloring of the visualizer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum VisualizerColors {
+    /// A gradient from the accent to a glow color of the album art.
+    Artwork,
+
+    /// The accent color alone.
+    Accent,
+
+    White,
+}
+
+impl VisualizerColors {
+    pub const ALL: [VisualizerColors; 3] =
+        [VisualizerColors::Artwork, VisualizerColors::Accent, VisualizerColors::White];
+
+    /// Stable identifier stored in OBS settings.
+    pub fn id(self) -> &'static str {
+        match self {
+            VisualizerColors::Artwork => "artwork",
+            VisualizerColors::Accent => "accent",
+            VisualizerColors::White => "white",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<VisualizerColors> {
+        VisualizerColors::ALL.into_iter().find(|colors| colors.id() == id)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            VisualizerColors::Artwork => "From album art",
+            VisualizerColors::Accent => "Accent color",
+            VisualizerColors::White => "White",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct VisualizerStyle {
+    pub mode: VisualizerMode,
+    pub colors: VisualizerColors,
+}
+
+impl VisualizerStyle {
+    pub fn new() -> VisualizerStyle {
+        VisualizerStyle { mode: VisualizerMode::Off, colors: VisualizerColors::Artwork }
+    }
+}
+
+impl Default for VisualizerStyle {
+    fn default() -> VisualizerStyle {
+        VisualizerStyle::new()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Style {
     pub layout: Layout,
@@ -122,6 +243,8 @@ pub struct Style {
     pub font_family: Option<String>,
 
     pub scale: RenderScale,
+
+    pub visualizer: VisualizerStyle,
 }
 
 impl Style {
@@ -135,6 +258,7 @@ impl Style {
             background_opacity: Opacity(0.78),
             font_family: None,
             scale: RenderScale(2),
+            visualizer: VisualizerStyle::new(),
         }
     }
 }
@@ -156,6 +280,19 @@ mod tests {
         }
 
         assert_eq!(Layout::from_id("banner"), None);
+    }
+
+    #[test]
+    fn visualizer_ids_round_trip() {
+        for mode in VisualizerMode::ALL {
+            assert_eq!(VisualizerMode::from_id(mode.id()), Some(mode));
+        }
+        for colors in VisualizerColors::ALL {
+            assert_eq!(VisualizerColors::from_id(colors.id()), Some(colors));
+        }
+
+        assert_eq!(VisualizerMode::from_id("spectrum"), None);
+        assert_eq!(VisualizerColors::from_id("rainbow"), None);
     }
 
     #[test]

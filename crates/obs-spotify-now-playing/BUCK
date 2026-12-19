@@ -18,6 +18,7 @@ workspace_library(
     test_run_env = {"OBS_APP_PATH": OBS_APP_PATH},
     test_rustc_flags = LIBOBS_LINK_FLAGS,
     deps = [
+        "//crates/audio-analysis:audio-analysis",
         "//crates/now-playing-card:now-playing-card",
         "//crates/obs-sys:obs-sys",
         "//crates/spotify-api:spotify-api",

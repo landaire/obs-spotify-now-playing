@@ -1,6 +1,7 @@
 //! OBS source that shows the track playing on Spotify, drawn by
 //! `now-playing-card` from the playback `spotify-api` reports.
 
+mod audio;
 mod error;
 mod feed;
 mod module;

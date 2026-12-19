@@ -1,0 +1,11 @@
+[package]
+name = "audio-analysis"
+description = "Waveform and frequency levels of an audio stream, for visualizers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustfft.workspace = true
